@@ -8,8 +8,79 @@ const {
   ButtonStyle,
   StringSelectMenuBuilder,
   ChannelType,
-  PermissionsBitField
-} = require('discord.js');
+  PermissionFlagsBits,
+  Events
+} = require("discord.js");
+
+// ==========================================
+// AVENIX SERVICE CONFIG
+// ==========================================
+
+const CONFIG = {
+  color: 0x9410d1,
+
+  welcomeChannel: "1572968883281993869",
+  welcomeBanner: "https://media.galaxybot.app/server/1572968882426220576/a2c478a5-20ca-4424-9bb1-8b250666a3a4.png",
+
+  ticketPanelChannel: "1572968883793432611",
+  ticketBanner: "https://cdn.discordapp.com/attachments/1573860865868824647/1577312074147561594/1CA31AF0-D053-414E-B2A2-52EFA4613597.png?ex=6b1019d7&is=6b0ec857&hm=8a69cc8d0987eb5353a93042fd6fcc5aed32f6ae106ae53526774bdd909ecf25",
+
+  ticketLogChannel: "1573851855979544586",
+  teamRole: "1573762731713237042",
+
+  verifyChannel: "1572968883281993871",
+  verifyRole: "1572968882426220578"
+};
+
+// ==========================================
+// TICKET KATEGORIEN
+// ==========================================
+
+const TICKET_CATEGORIES = {
+  partner: {
+    label: "Partner Ticket",
+    emoji: "🤝",
+    description: "Partnerschaft anfragen",
+    categoryId: "1572968884120592432",
+    message: "Beschreibe bitte deine Partnerschaftsanfrage."
+  },
+
+  support: {
+    label: "Support Ticket",
+    emoji: "🛠️",
+    description: "Du benötigst Hilfe?",
+    categoryId: "1572968884120592433",
+    message: "Beschreibe bitte dein Problem."
+  },
+
+  order: {
+    label: "Bestellung",
+    emoji: "🛒",
+    description: "Eine Bestellung aufgeben",
+    categoryId: "1572968884250746951",
+    message: "Was möchtest du bei AVENIX bestellen?"
+  },
+
+  team: {
+    label: "Team Bewerbung",
+    emoji: "👥",
+    description: "Bewirb dich für unser Team",
+    categoryId: "1572968884389154847",
+    message: "Erzähle uns etwas über dich und deine Bewerbung."
+  },
+
+  other: {
+    label: "Sonstiges",
+    emoji: "📩",
+    description: "Weitere Anliegen",
+    categoryId: "1572968884250746955",
+    message: "Wie können wir dir weiterhelfen?"
+  }
+};
+
+// ==========================================
+// CLIENT
+// ==========================================
 
 const client = new Client({
   intents: [
@@ -18,485 +89,500 @@ const client = new Client({
   ]
 });
 
-// ======================================
-// AVENIX KONFIGURATION
-// ======================================
+// ==========================================
+// PANEL SYSTEM
+// ==========================================
 
-const COLOR = '#9410d1';
-
-const CONFIG = {
-  ticketPanelChannel: '1572968883793432611',
-  teamRole: '1573762731713237042',
-  ticketLogChannel: '1573851855979544586',
-  welcomeChannel: '1572968883281993869',
-
-  ticketBanner:
-    'https://cdn.discordapp.com/attachments/1573860865868824647/1577312074147561594/1CA31AF0-D053-414E-B2A2-52EFA4613597.png',
-
-  welcomeBanner:
-    'https://cdn.discordapp.com/attachments/1573860865868824647/1577318065358643220/66C198E5-271A-4D22-97A5-DA242EA292BA.png'
-};
-
-const categories = {
-  partner: {
-    label: 'Partner Ticket',
-    emoji: '🤝',
-    description: 'Partnerschaft anfragen',
-    categoryId: '1572968884120592432',
-    message: 'Beschreibe bitte deine Partnerschaftsanfrage.'
-  },
-  support: {
-    label: 'Support Ticket',
-    emoji: '🎧',
-    description: 'Du benötigst Hilfe?',
-    categoryId: '1572968884120592433',
-    message: 'Beschreibe bitte dein Anliegen.'
-  },
-  order: {
-    label: 'Bestellung',
-    emoji: '🛒',
-    description: 'Eine Bestellung aufgeben',
-    categoryId: '1572968884250746951',
-    message: 'Beschreibe bitte deine gewünschte Bestellung.'
-  },
-  team: {
-    label: 'Team Ticket',
-    emoji: '👥',
-    description: 'Kontakt mit dem Team',
-    categoryId: '1572968884389154847',
-    message: 'Beschreibe bitte dein Anliegen an das Team.'
-  },
-  other: {
-    label: 'Sonstiges',
-    emoji: '💬',
-    description: 'Sonstige Anfragen',
-    categoryId: '1572968884250746955',
-    message: 'Beschreibe bitte dein Anliegen.'
-  }
-};
-
-// ======================================
-// TICKET PANEL
-// ======================================
-
-function createTicketEmbed() {
-  return new EmbedBuilder()
-    .setColor(COLOR)
-    .setTitle('AVENIX SERVICE | TICKET SYSTEM')
-    .setDescription(
-      '## Willkommen bei AVENIX Service! 💜\n\n' +
-      'Du benötigst Hilfe oder möchtest unseren Service nutzen?\n\n' +
-      'Wähle unten die passende Ticket-Kategorie aus. ' +
-      'Unser Team kümmert sich schnellstmöglich um dein Anliegen.\n\n' +
-      '━━━━━━━━━━━━━━━━━━━━\n\n' +
-      '🤝 **Partnerschaften**\n' +
-      '🎧 **Support**\n' +
-      '🛒 **Bestellungen**\n' +
-      '👥 **Team-Anfragen**\n' +
-      '💬 **Sonstige Anliegen**\n\n' +
-      '━━━━━━━━━━━━━━━━━━━━\n\n' +
-      'Wähle deine Kategorie im Menü unter dieser Nachricht.'
-    )
-    .setImage(CONFIG.ticketBanner)
-    .setFooter({
-      text: 'AVENIX SERVICE • TICKET SYSTEM'
-    })
-    .setTimestamp();
-}
-
-function createTicketMenu() {
-  const menu = new StringSelectMenuBuilder()
-    .setCustomId('avenix_ticket_select')
-    .setPlaceholder('🎫 Wähle deine Ticket-Kategorie')
-    .addOptions(
-      Object.entries(categories).map(([key, value]) => ({
-        label: value.label,
-        description: value.description,
-        emoji: value.emoji,
-        value: key
-      }))
-    );
-
-  return new ActionRowBuilder().addComponents(menu);
-}
-
-// ======================================
-// BOT START
-// ======================================
-
-client.once('ready', async () => {
-  console.log(`AVENIX SYSTEM online als ${client.user.tag}`);
-
+async function ensurePanel(channelId, title, embed, components = []) {
   try {
-    const channel = await client.channels.fetch(
-      CONFIG.ticketPanelChannel
-    ).catch(() => null);
+    const channel = await client.channels.fetch(channelId);
 
-    if (!channel || !channel.isTextBased() ||
-        !channel.messages) {
-      console.error('Ticket-Panel-Channel nicht gefunden.');
+    if (!channel || !channel.isTextBased() || !channel.messages) {
+      console.error("Panel-Channel nicht gefunden:", channelId);
       return;
     }
 
-    const messages = await channel.messages.fetch({
-      limit: 50
-    });
+    const messages = await channel.messages.fetch({ limit: 100 });
 
-    const oldPanel = messages.find(message =>
+    const exists = messages.some(message =>
       message.author.id === client.user.id &&
-      message.embeds.some(embed =>
-        embed.footer?.text ===
-        'AVENIX SERVICE • TICKET SYSTEM'
-      )
+      message.embeds.some(e => e.title === title)
     );
 
-    const panelData = {
-      embeds: [createTicketEmbed()],
-      components: [createTicketMenu()]
-    };
-
-    if (oldPanel) {
-      await oldPanel.edit(panelData);
-      console.log('AVENIX Ticket-Panel aktualisiert.');
-    } else {
-      await channel.send(panelData);
-      console.log('AVENIX Ticket-Panel erstellt.');
+    if (exists) {
+      console.log("Panel bereits vorhanden:", title);
+      return;
     }
 
+    await channel.send({
+      embeds: [embed],
+      components
+    });
+
+    console.log("Panel erstellt:", title);
+
   } catch (error) {
-    console.error('Ticket-Panel-Fehler:', error);
+    console.error("Panel-Fehler:", title, error.message);
   }
-});
+}
 
-client.on('error', error => {
-  console.error('Discord Client Fehler:', error);
-});
+// ==========================================
+// WILLKOMMEN SYSTEM
+// ==========================================
 
-// ======================================
-// WILLKOMMENS-SYSTEM
-// ======================================
-
-client.on('guildMemberAdd', async member => {
+client.on(Events.GuildMemberAdd, async member => {
   try {
-    const channel = await member.guild.channels.fetch(
+    const channel = await client.channels.fetch(
       CONFIG.welcomeChannel
-    ).catch(() => null);
+    );
 
     if (!channel || !channel.isTextBased()) return;
 
-    const welcomeEmbed = new EmbedBuilder()
-      .setColor(COLOR)
-      .setTitle('💜 WILLKOMMEN BEI AVENIX SERVICE')
+    const embed = new EmbedBuilder()
+      .setColor(CONFIG.color)
+      .setTitle("AVENIX | WILLKOMMEN")
       .setDescription(
-        `Hey ${member}!\n\n` +
-        'Herzlich willkommen auf unserem Discord-Server!\n\n' +
-        'Wir freuen uns, dass du dabei bist. ' +
-        'Schau dich in Ruhe um und lerne unsere Community kennen.\n\n' +
-        `👤 **Mitglied:** ${member.user.username}\n` +
-        `👥 **Mitglieder insgesamt:** ${member.guild.memberCount}\n\n` +
-        'Viel Spaß bei AVENIX Service! 💜'
+        `Willkommen auf **AVENIX Service**, ${member}!\n\n` +
+        "Schön, dass du bei uns bist!\n\n" +
+        "Bitte lies dir unsere Regeln durch und verifiziere dich, " +
+        "um Zugriff auf unseren Server zu erhalten."
       )
       .setThumbnail(member.user.displayAvatarURL())
       .setImage(CONFIG.welcomeBanner)
+      .addFields(
+        {
+          name: "Mitglied",
+          value: member.user.tag,
+          inline: true
+        },
+        {
+          name: "Mitglieder",
+          value: `${member.guild.memberCount}`,
+          inline: true
+        }
+      )
       .setFooter({
-        text: 'AVENIX Service • Willkommen'
+        text: "AVENIX Service • Willkommen"
       })
       .setTimestamp();
 
     await channel.send({
-      embeds: [welcomeEmbed]
+      embeds: [embed]
     });
 
   } catch (error) {
-    console.error('Willkommens-Fehler:', error);
+    console.error("Welcome-Fehler:", error);
   }
 });
 
-// ======================================
-// INTERACTIONS
-// ======================================
+// ==========================================
+// TICKET PANEL
+// ==========================================
 
-client.on('interactionCreate', async interaction => {
+async function createTicketPanel() {
+  const embed = new EmbedBuilder()
+    .setColor(CONFIG.color)
+    .setTitle("AVENIX SERVICE | TICKETS")
+    .setDescription(
+      "Willkommen beim **AVENIX Ticket-System**!\n\n" +
+      "Du benötigst Unterstützung oder möchtest eine Anfrage stellen?\n\n" +
+      "Wähle unten die passende Kategorie aus. " +
+      "Unser Team kümmert sich schnellstmöglich um dein Anliegen."
+    )
+    .setImage(CONFIG.ticketBanner)
+    .addFields({
+      name: "Verfügbare Kategorien",
+      value:
+        "🤝 Partner Ticket\n" +
+        "🛠️ Support Ticket\n" +
+        "🛒 Bestellung\n" +
+        "👥 Team Bewerbung\n" +
+        "📩 Sonstiges"
+    })
+    .setFooter({
+      text: "AVENIX Service • Ticket Support"
+    });
+
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId("avenix_ticket_select")
+    .setPlaceholder("Wähle eine Ticket-Kategorie")
+    .addOptions(
+      Object.entries(TICKET_CATEGORIES).map(([key, category]) => ({
+        label: category.label,
+        description: category.description,
+        value: key,
+        emoji: category.emoji
+      }))
+    );
+
+  const row = new ActionRowBuilder().addComponents(menu);
+
+  await ensurePanel(
+    CONFIG.ticketPanelChannel,
+    "AVENIX SERVICE | TICKETS",
+    embed,
+    [row]
+  );
+}
+
+// ==========================================
+// VERIFY PANEL
+// ==========================================
+
+async function createVerifyPanel() {
+  const embed = new EmbedBuilder()
+    .setColor(CONFIG.color)
+    .setTitle("AVENIX | VERIFY")
+    .setDescription(
+      "Willkommen bei **AVENIX Service**!\n\n" +
+      "Um Zugriff auf unseren Discord-Server zu erhalten, " +
+      "musst du dich zuerst verifizieren.\n\n" +
+      "Klicke auf den Button unter dieser Nachricht."
+    )
+    .addFields({
+      name: "🛡️ Verifizierung",
+      value: "Klicke auf **Verifizieren**, um deine Member-Rolle zu erhalten."
+    })
+    .setFooter({
+      text: "AVENIX Service • Verification System"
+    });
+
+  const button = new ButtonBuilder()
+    .setCustomId("avenix_verify")
+    .setLabel("Verifizieren")
+    .setEmoji("🛡️")
+    .setStyle(ButtonStyle.Success);
+
+  const row = new ActionRowBuilder().addComponents(button);
+
+  await ensurePanel(
+    CONFIG.verifyChannel,
+    "AVENIX | VERIFY",
+    embed,
+    [row]
+  );
+}
+
+// ==========================================
+// TICKET ERSTELLEN
+// ==========================================
+
+async function createTicket(interaction, categoryKey) {
+  await interaction.deferReply({ ephemeral: true });
+
+  try {
+    const guild = interaction.guild;
+    const user = interaction.user;
+    const category = TICKET_CATEGORIES[categoryKey];
+
+    if (!category) {
+      return interaction.editReply(
+        "Diese Ticket-Kategorie existiert nicht."
+      );
+    }
+
+    const channels = await guild.channels.fetch();
+
+    const existing = channels.find(channel =>
+      channel &&
+      channel.type === ChannelType.GuildText &&
+      channel.topic?.includes(`owner:${user.id}`)
+    );
+
+    if (existing) {
+      return interaction.editReply(
+        `Du hast bereits ein offenes Ticket: ${existing}`
+      );
+    }
+
+    const parent = await guild.channels.fetch(category.categoryId);
+
+    if (!parent || parent.type !== ChannelType.GuildCategory) {
+      return interaction.editReply(
+        "Die Ticket-Kategorie wurde nicht gefunden."
+      );
+    }
+
+    const teamRole = await guild.roles.fetch(CONFIG.teamRole);
+
+    if (!teamRole) {
+      return interaction.editReply(
+        "Die Team-Rolle wurde nicht gefunden."
+      );
+    }
+
+    const safeName = user.username
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, "-")
+      .slice(0, 35);
+
+    const channel = await guild.channels.create({
+      name: `ticket-${safeName}`,
+      type: ChannelType.GuildText,
+      parent: category.categoryId,
+
+      topic: `AVENIX_TICKET owner:${user.id} type:${categoryKey}`,
+
+      permissionOverwrites: [
+        {
+          id: guild.roles.everyone.id,
+          deny: [PermissionFlagsBits.ViewChannel]
+        },
+        {
+          id: user.id,
+          allow: [
+            PermissionFlagsBits.ViewChannel,
+            PermissionFlagsBits.SendMessages,
+            PermissionFlagsBits.ReadMessageHistory,
+            PermissionFlagsBits.AttachFiles,
+            PermissionFlagsBits.EmbedLinks
+          ]
+        },
+        {
+          id: teamRole.id,
+          allow: [
+            PermissionFlagsBits.ViewChannel,
+            PermissionFlagsBits.SendMessages,
+            PermissionFlagsBits.ReadMessageHistory,
+            PermissionFlagsBits.ManageMessages
+          ]
+        },
+        {
+          id: client.user.id,
+          allow: [
+            PermissionFlagsBits.ViewChannel,
+            PermissionFlagsBits.SendMessages,
+            PermissionFlagsBits.ReadMessageHistory,
+            PermissionFlagsBits.ManageChannels
+          ]
+        }
+      ]
+    });
+
+    const embed = new EmbedBuilder()
+      .setColor(CONFIG.color)
+      .setTitle(`AVENIX | ${category.label}`)
+      .setDescription(
+        `Hallo ${user}!\n\n` +
+        `${category.message}\n\n` +
+        "Unser Team wird sich schnellstmöglich bei dir melden."
+      )
+      .addFields({
+        name: "Ticket-Ersteller",
+        value: `${user}`,
+        inline: true
+      })
+      .setFooter({
+        text: "AVENIX Service • Support"
+      })
+      .setTimestamp();
+
+    const closeButton = new ButtonBuilder()
+      .setCustomId("avenix_ticket_close")
+      .setLabel("Ticket schließen")
+      .setEmoji("🔒")
+      .setStyle(ButtonStyle.Danger);
+
+    const row = new ActionRowBuilder().addComponents(closeButton);
+
+    await channel.send({
+      content: `<@&${CONFIG.teamRole}>`,
+      embeds: [embed],
+      components: [row],
+      allowedMentions: {
+        roles: [CONFIG.teamRole]
+      }
+    });
+
+    await interaction.editReply({
+      content: `Dein Ticket wurde erfolgreich erstellt: ${channel}`
+    });
+
+  } catch (error) {
+    console.error("Ticket-Erstellungsfehler:", error);
+
+    await interaction.editReply({
+      content: "Beim Erstellen deines Tickets ist ein Fehler aufgetreten. Bitte informiere das Team."
+    });
+  }
+}
+
+// ==========================================
+// INTERACTION SYSTEM
+// ==========================================
+
+client.on(Events.InteractionCreate, async interaction => {
   try {
 
-    // TICKET ERSTELLEN
+    // VERIFY
     if (
-      interaction.isStringSelectMenu() &&
-      interaction.customId === 'avenix_ticket_select'
+      interaction.isButton() &&
+      interaction.customId === "avenix_verify"
     ) {
-      await interaction.deferReply({
-        ephemeral: true
-      });
+      await interaction.deferReply({ ephemeral: true });
 
-      const guild = interaction.guild;
-      const user = interaction.user;
-      const selected = interaction.values[0];
-      const category = categories[selected];
-
-      if (!guild || !category) {
-        return interaction.editReply(
-          'Ungültige Ticket-Kategorie.'
-        );
-      }
-
-      const existingChannels = await guild.channels.fetch();
-
-      const existingTicket = existingChannels.find(channel =>
-        channel.type === ChannelType.GuildText &&
-        channel.topic === `avenix-ticket:${user.id}:${selected}`
+      const role = await interaction.guild.roles.fetch(
+        CONFIG.verifyRole
       );
 
-      if (existingTicket) {
+      if (!role) {
         return interaction.editReply(
-          `Du hast bereits ein Ticket: ${existingTicket}`
+          "Die Member-Rolle wurde nicht gefunden."
         );
       }
 
-      const ticketCategory = await guild.channels.fetch(
-        category.categoryId
-      ).catch(() => null);
+      const member = await interaction.guild.members.fetch(
+        interaction.user.id
+      );
 
-      if (
-        !ticketCategory ||
-        ticketCategory.type !== ChannelType.GuildCategory
-      ) {
+      if (member.roles.cache.has(role.id)) {
         return interaction.editReply(
-          'Die Ticket-Kategorie wurde nicht gefunden.'
+          "Du bist bereits verifiziert! 💜"
         );
       }
 
-      const teamRole = await guild.roles.fetch(
-        CONFIG.teamRole
-      ).catch(() => null);
-
-      if (!teamRole) {
-        return interaction.editReply(
-          'Die Team-Rolle wurde nicht gefunden.'
-        );
-      }
-
-      const safeUsername = user.username
-        .toLowerCase()
-        .replace(/[^a-z0-9-]/g, '')
-        .slice(0, 80) || 'user';
-
-      const ticketChannel = await guild.channels.create({
-        name: `${selected}-${safeUsername}`,
-        type: ChannelType.GuildText,
-        parent: category.categoryId,
-        topic: `avenix-ticket:${user.id}:${selected}`,
-
-        permissionOverwrites: [
-          {
-            id: guild.roles.everyone.id,
-            deny: [
-              PermissionsBitField.Flags.ViewChannel
-            ]
-          },
-          {
-            id: user.id,
-            allow: [
-              PermissionsBitField.Flags.ViewChannel,
-              PermissionsBitField.Flags.SendMessages,
-              PermissionsBitField.Flags.ReadMessageHistory,
-              PermissionsBitField.Flags.AttachFiles,
-              PermissionsBitField.Flags.EmbedLinks
-            ]
-          },
-          {
-            id: teamRole.id,
-            allow: [
-              PermissionsBitField.Flags.ViewChannel,
-              PermissionsBitField.Flags.SendMessages,
-              PermissionsBitField.Flags.ReadMessageHistory,
-              PermissionsBitField.Flags.ManageMessages
-            ]
-          },
-          {
-            id: client.user.id,
-            allow: [
-              PermissionsBitField.Flags.ViewChannel,
-              PermissionsBitField.Flags.SendMessages,
-              PermissionsBitField.Flags.ReadMessageHistory,
-              PermissionsBitField.Flags.ManageChannels
-            ]
-          }
-        ]
-      });
-
-      const ticketEmbed = new EmbedBuilder()
-        .setColor(COLOR)
-        .setTitle(`${category.emoji} ${category.label}`)
-        .setDescription(
-          `${user}, willkommen in deinem Ticket!\n\n` +
-          `${category.message}\n\n` +
-          'Unser Team wird sich schnellstmöglich bei dir melden.'
-        )
-        .setFooter({
-          text: 'AVENIX SERVICE • TICKET SYSTEM'
-        })
-        .setTimestamp();
-
-      const closeButton = new ButtonBuilder()
-        .setCustomId('avenix_ticket_close')
-        .setLabel('Ticket schließen')
-        .setEmoji('🔒')
-        .setStyle(ButtonStyle.Danger);
-
-      const row = new ActionRowBuilder()
-        .addComponents(closeButton);
-
-      await ticketChannel.send({
-        content: `${user} <@&${teamRole.id}>`,
-        embeds: [ticketEmbed],
-        components: [row]
-      });
+      await member.roles.add(role);
 
       return interaction.editReply(
-        `💜 Dein Ticket wurde erstellt: ${ticketChannel}`
+        "Du hast dich erfolgreich verifiziert! Willkommen bei AVENIX. 💜"
+      );
+    }
+
+    // TICKET AUSWAHL
+    if (
+      interaction.isStringSelectMenu() &&
+      interaction.customId === "avenix_ticket_select"
+    ) {
+      return createTicket(
+        interaction,
+        interaction.values[0]
       );
     }
 
     // TICKET SCHLIESSEN
     if (
       interaction.isButton() &&
-      interaction.customId === 'avenix_ticket_close'
+      interaction.customId === "avenix_ticket_close"
     ) {
       const channel = interaction.channel;
-      const guild = interaction.guild;
 
       if (
         !channel ||
-        !channel.topic?.startsWith('avenix-ticket:')
+        !channel.topic?.startsWith("AVENIX_TICKET")
       ) {
         return interaction.reply({
-          content: 'Das ist kein gültiges AVENIX-Ticket.',
+          content: "Das ist kein gültiges AVENIX Ticket.",
           ephemeral: true
         });
       }
 
-      const [, creatorId] = channel.topic.split(':');
-
-      const member = await guild.members.fetch(
+      const member = await interaction.guild.members.fetch(
         interaction.user.id
-      ).catch(() => null);
+      );
 
-      const isCreator = interaction.user.id === creatorId;
-      const isTeam = member?.roles.cache.has(CONFIG.teamRole);
+      const ownerId = channel.topic.match(/owner:(\d+)/)?.[1];
 
-      if (!isCreator && !isTeam) {
+      const isOwner = interaction.user.id === ownerId;
+      const isTeam = member.roles.cache.has(CONFIG.teamRole);
+      const isAdmin = member.permissions.has(
+        PermissionFlagsBits.Administrator
+      );
+
+      if (!isOwner && !isTeam && !isAdmin) {
         return interaction.reply({
-          content: 'Du darfst dieses Ticket nicht schließen.',
+          content: "Du darfst dieses Ticket nicht schließen.",
           ephemeral: true
         });
       }
 
-      await interaction.deferReply();
-
-      const closedEmbed = new EmbedBuilder()
-        .setColor(COLOR)
-        .setTitle('🔒 Ticket wird geschlossen')
-        .setDescription(
-          'Dieses Ticket wird in 5 Sekunden geschlossen.'
-        )
-        .setTimestamp();
-
-      await interaction.editReply({
-        embeds: [closedEmbed],
-        components: []
+      await interaction.reply({
+        content: "🔒 Dieses Ticket wird in 5 Sekunden geschlossen.",
+        ephemeral: true
       });
 
-      // TICKET LOGS
+      // TICKET LOG
       try {
-        const logChannel = await guild.channels.fetch(
+        const logChannel = await client.channels.fetch(
           CONFIG.ticketLogChannel
-        ).catch(() => null);
+        );
 
         if (logChannel && logChannel.isTextBased()) {
-          const creator = await client.users.fetch(
-            creatorId
-          ).catch(() => null);
-
-          const categoryKey = channel.topic.split(':')[2];
-          const category = categories[categoryKey];
-
           const logEmbed = new EmbedBuilder()
-            .setColor(COLOR)
-            .setTitle('📁 TICKET GESCHLOSSEN')
+            .setColor(CONFIG.color)
+            .setTitle("AVENIX | TICKET GESCHLOSSEN")
             .addFields(
               {
-                name: '🎫 Ticket',
+                name: "Ticket",
                 value: channel.name,
                 inline: true
               },
               {
-                name: '📂 Kategorie',
-                value: category?.label || 'Unbekannt',
+                name: "Ersteller",
+                value: ownerId ? `<@${ownerId}>` : "Unbekannt",
                 inline: true
               },
               {
-                name: '👤 Ersteller',
-                value: creator
-                  ? `${creator.tag} (${creator.id})`
-                  : creatorId
-              },
-              {
-                name: '🔒 Geschlossen von',
-                value: `${interaction.user.tag} (${interaction.user.id})`
-              },
-              {
-                name: '🕒 Erstellt',
-                value: `<t:${Math.floor(channel.createdTimestamp / 1000)}:F>`
-              },
-              {
-                name: '🕒 Geschlossen',
-                value: `<t:${Math.floor(Date.now() / 1000)}:F>`
+                name: "Geschlossen von",
+                value: `${interaction.user}`,
+                inline: true
               }
             )
-            .setFooter({
-              text: 'AVENIX SERVICE • TICKET LOGS'
-            })
             .setTimestamp();
 
           await logChannel.send({
             embeds: [logEmbed]
           });
         }
-
       } catch (error) {
-        console.error('Ticket-Log-Fehler:', error);
+        console.error("Ticket-Log-Fehler:", error);
       }
 
       setTimeout(async () => {
-        await channel.delete(
-          'AVENIX Ticket geschlossen'
-        ).catch(console.error);
+        try {
+          await channel.delete("AVENIX Ticket geschlossen");
+        } catch (error) {
+          console.error("Ticket-Löschfehler:", error);
+        }
       }, 5000);
     }
 
   } catch (error) {
-    console.error('Interaction-Fehler:', error);
+    console.error("Interaction-Fehler:", error);
 
-    if (
-      interaction.isRepliable() &&
-      !interaction.replied &&
-      !interaction.deferred
-    ) {
+    if (interaction.deferred || interaction.replied) {
+      await interaction.editReply({
+        content: "Es ist ein Fehler aufgetreten. Bitte versuche es erneut."
+      }).catch(() => {});
+    } else if (interaction.isRepliable()) {
       await interaction.reply({
-        content: 'Es ist ein Fehler aufgetreten. Bitte informiere das Team.',
+        content: "Es ist ein Fehler aufgetreten.",
         ephemeral: true
       }).catch(() => {});
     }
   }
 });
 
-// ======================================
+// ==========================================
+// BOT READY
+// ==========================================
+
+client.once(Events.ClientReady, async () => {
+  console.log("--------------------------------");
+  console.log(`AVENIX BOT ONLINE: ${client.user.tag}`);
+  console.log("--------------------------------");
+
+  await createTicketPanel();
+  await createVerifyPanel();
+});
+
+// ==========================================
 // LOGIN
-// ======================================
+// ==========================================
 
 if (!process.env.DISCORD_TOKEN) {
-  console.error('FEHLER: DISCORD_TOKEN fehlt in Railway!');
-  process.exit(1);
+  throw new Error(
+    "DISCORD_TOKEN fehlt! Bitte bei Railway unter Variables eintragen."
+  );
 }
 
 client.login(process.env.DISCORD_TOKEN);
