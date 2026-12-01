@@ -241,7 +241,7 @@ async function createVerifyPanel() {
     )
     .addFields({
       name: "🛡️ Verifizierung",
-      value: "Klicke auf **Verifizieren**, um deine Member-Rolle zu erhalten."
+      value: "Klicke auf **Verifizieren**, um deine User-Rolle zu erhalten."
     })
     .setFooter({
       text: "AVENIX Service • Verification System"
