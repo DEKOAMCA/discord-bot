@@ -34,7 +34,7 @@ const CONFIG = {
     'https://cdn.discordapp.com/attachments/1573860865868824647/1577312074147561594/1CA31AF0-D053-414E-B2A2-52EFA4613597.png',
 
   welcomeBanner:
-    'https://media.galaxybot.app/server/1572968882426220576/a2c478a5-20ca-4424-9bb1-8b250666a3a4.png'
+    'https://cdn.discordapp.com/attachments/1573860865868824647/1577316370750898356/684874AE-7892-493D-846F-F595104931BA.png'
 };
 
 const categories = {
