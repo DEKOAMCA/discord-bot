@@ -34,7 +34,7 @@ const CONFIG = {
     'https://cdn.discordapp.com/attachments/1573860865868824647/1577312074147561594/1CA31AF0-D053-414E-B2A2-52EFA4613597.png',
 
   welcomeBanner:
-    'https://cdn.discordapp.com/attachments/1573860865868824647/1577318065358643220/66C198E5-271A-4D22-97A5-DA242EA292BA.png
+    'https://cdn.discordapp.com/attachments/1573860865868824647/1577318065358643220/66C198E5-271A-4D22-97A5-DA242EA292BA.png'
 };
 
 const categories = {
