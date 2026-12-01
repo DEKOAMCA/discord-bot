@@ -104,13 +104,18 @@ async function ensurePanel(channelId, title, embed, components = []) {
 
     const messages = await channel.messages.fetch({ limit: 100 });
 
-    const exists = messages.some(message =>
+    const existing = messages.find(message =>
       message.author.id === client.user.id &&
       message.embeds.some(e => e.title === title)
     );
 
-    if (exists) {
-      console.log("Panel bereits vorhanden:", title);
+    if (existing) {
+      await existing.edit({
+        embeds: [embed],
+        components
+      });
+
+      console.log("Panel aktualisiert:", title);
       return;
     }
 
@@ -122,12 +127,12 @@ async function ensurePanel(channelId, title, embed, components = []) {
     console.log("Panel erstellt:", title);
 
   } catch (error) {
-    console.error("Panel-Fehler:", title, error.message);
+    console.error("Panel-Fehler:", title, error);
   }
 }
 
 // ==========================================
-// WILLKOMMEN SYSTEM
+// WELCOME SYSTEM
 // ==========================================
 
 client.on(Events.GuildMemberAdd, async member => {
@@ -226,40 +231,69 @@ async function createTicketPanel() {
 }
 
 // ==========================================
-// VERIFY PANEL
+// VERIFY PANEL - DEUTSCH / ENGLISH
 // ==========================================
 
-async function createVerifyPanel() {
+function buildVerifyPanel(language = "de") {
+  const german = language === "de";
+
   const embed = new EmbedBuilder()
     .setColor(CONFIG.color)
     .setTitle("AVENIX | VERIFY")
     .setDescription(
-      "Willkommen bei **AVENIX Service**!\n\n" +
-      "Um Zugriff auf unseren Discord-Server zu erhalten, " +
-      "musst du dich zuerst verifizieren.\n\n" +
-      "Klicke auf den Button unter dieser Nachricht."
+      german
+        ? "Willkommen bei **AVENIX Service**!\n\n" +
+          "Um Zugriff auf unseren Discord-Server zu erhalten, " +
+          "musst du dich zuerst verifizieren.\n\n" +
+          "Klicke auf den Button unter dieser Nachricht."
+        : "Welcome to **AVENIX Service**!\n\n" +
+          "To gain access to our Discord server, " +
+          "you must verify yourself first.\n\n" +
+          "Click the button below this message."
     )
     .addFields({
-      name: "🛡️ Verifizierung",
-      value: "Klicke auf **Verifizieren**, um deine User-Rolle zu erhalten."
+      name: german ? "🛡️ Verifizierung" : "🛡️ Verification",
+      value: german
+        ? "Klicke auf **Verifizieren**, um deine Member-Rolle zu erhalten."
+        : "Click **Verify** to receive your member role."
     })
     .setFooter({
       text: "AVENIX Service • Verification System"
     });
 
-  const button = new ButtonBuilder()
+  const verifyButton = new ButtonBuilder()
     .setCustomId("avenix_verify")
-    .setLabel("Verifizieren")
+    .setLabel(german ? "Verifizieren" : "Verify")
     .setEmoji("🛡️")
     .setStyle(ButtonStyle.Success);
 
-  const row = new ActionRowBuilder().addComponents(button);
+  const languageButton = new ButtonBuilder()
+    .setCustomId(
+      german ? "avenix_language_en" : "avenix_language_de"
+    )
+    .setLabel(german ? "English" : "Deutsch")
+    .setEmoji(german ? "🇬🇧" : "🇩🇪")
+    .setStyle(ButtonStyle.Primary);
+
+  return {
+    embed,
+    components: [
+      new ActionRowBuilder().addComponents(
+        verifyButton,
+        languageButton
+      )
+    ]
+  };
+}
+
+async function createVerifyPanel() {
+  const panel = buildVerifyPanel("de");
 
   await ensurePanel(
     CONFIG.verifyChannel,
     "AVENIX | VERIFY",
-    embed,
-    [row]
+    panel.embed,
+    panel.components
   );
 }
 
@@ -295,7 +329,9 @@ async function createTicket(interaction, categoryKey) {
       );
     }
 
-    const parent = await guild.channels.fetch(category.categoryId);
+    const parent = await guild.channels.fetch(
+      category.categoryId
+    );
 
     if (!parent || parent.type !== ChannelType.GuildCategory) {
       return interaction.editReply(
@@ -303,7 +339,9 @@ async function createTicket(interaction, categoryKey) {
       );
     }
 
-    const teamRole = await guild.roles.fetch(CONFIG.teamRole);
+    const teamRole = await guild.roles.fetch(
+      CONFIG.teamRole
+    );
 
     if (!teamRole) {
       return interaction.editReply(
@@ -314,7 +352,8 @@ async function createTicket(interaction, categoryKey) {
     const safeName = user.username
       .toLowerCase()
       .replace(/[^a-z0-9-]/g, "-")
-      .slice(0, 35);
+      .replace(/-+/g, "-")
+      .slice(0, 35) || "user";
 
     const channel = await guild.channels.create({
       name: `ticket-${safeName}`,
@@ -326,7 +365,9 @@ async function createTicket(interaction, categoryKey) {
       permissionOverwrites: [
         {
           id: guild.roles.everyone.id,
-          deny: [PermissionFlagsBits.ViewChannel]
+          deny: [
+            PermissionFlagsBits.ViewChannel
+          ]
         },
         {
           id: user.id,
@@ -383,7 +424,9 @@ async function createTicket(interaction, categoryKey) {
       .setEmoji("🔒")
       .setStyle(ButtonStyle.Danger);
 
-    const row = new ActionRowBuilder().addComponents(closeButton);
+    const row = new ActionRowBuilder().addComponents(
+      closeButton
+    );
 
     await channel.send({
       content: `<@&${CONFIG.teamRole}>`,
@@ -402,9 +445,173 @@ async function createTicket(interaction, categoryKey) {
     console.error("Ticket-Erstellungsfehler:", error);
 
     await interaction.editReply({
-      content: "Beim Erstellen deines Tickets ist ein Fehler aufgetreten. Bitte informiere das Team."
+      content:
+        "Beim Erstellen deines Tickets ist ein Fehler aufgetreten. Bitte informiere das Team."
+    }).catch(() => {});
+  }
+}
+
+// ==========================================
+// VERIFY AUSFÜHREN
+// ==========================================
+
+async function verifyMember(interaction) {
+  await interaction.deferReply({ ephemeral: true });
+
+  try {
+    const guild = interaction.guild;
+
+    const role = await guild.roles.fetch(
+      CONFIG.verifyRole
+    );
+
+    if (!role) {
+      return interaction.editReply(
+        "Verified-Rolle nicht gefunden. Bitte informiere das Team."
+      );
+    }
+
+    const member = await guild.members.fetch(
+      interaction.user.id
+    );
+
+    if (member.roles.cache.has(role.id)) {
+      return interaction.editReply(
+        "Du bist bereits verifiziert! 💜"
+      );
+    }
+
+    const botMember = await guild.members.fetchMe();
+
+    if (!botMember.permissions.has(
+      PermissionFlagsBits.ManageRoles
+    )) {
+      return interaction.editReply(
+        "Der Bot benötigt die Berechtigung Rollen verwalten."
+      );
+    }
+
+    if (role.position >= botMember.roles.highest.position) {
+      return interaction.editReply(
+        "Die Verified-Rolle muss unter der höchsten Bot-Rolle stehen."
+      );
+    }
+
+    await member.roles.add(
+      role,
+      "AVENIX Verification"
+    );
+
+    const description =
+      interaction.message.embeds[0]?.description || "";
+
+    const isEnglish = description.includes(
+      "Welcome to **AVENIX Service**"
+    );
+
+    return interaction.editReply(
+      isEnglish
+        ? "You have successfully verified! Welcome to AVENIX. 💜"
+        : "Du hast dich erfolgreich verifiziert! Willkommen bei AVENIX. 💜"
+    );
+
+  } catch (error) {
+    console.error("Verify-Fehler:", error);
+
+    return interaction.editReply(
+      "Die Verifizierung ist fehlgeschlagen. Bitte informiere das Team."
+    ).catch(() => {});
+  }
+}
+
+// ==========================================
+// TICKET SCHLIESSEN
+// ==========================================
+
+async function closeTicket(interaction) {
+  const channel = interaction.channel;
+
+  if (
+    !channel ||
+    !channel.topic?.startsWith("AVENIX_TICKET")
+  ) {
+    return interaction.reply({
+      content: "Das ist kein gültiges AVENIX Ticket.",
+      ephemeral: true
     });
   }
+
+  const member = await interaction.guild.members.fetch(
+    interaction.user.id
+  );
+
+  const ownerId = channel.topic.match(/owner:(\d+)/)?.[1];
+
+  const isOwner = interaction.user.id === ownerId;
+  const isTeam = member.roles.cache.has(CONFIG.teamRole);
+  const isAdmin = member.permissions.has(
+    PermissionFlagsBits.Administrator
+  );
+
+  if (!isOwner && !isTeam && !isAdmin) {
+    return interaction.reply({
+      content: "Du darfst dieses Ticket nicht schließen.",
+      ephemeral: true
+    });
+  }
+
+  await interaction.reply({
+    content: "🔒 Dieses Ticket wird in 5 Sekunden geschlossen.",
+    ephemeral: true
+  });
+
+  // TICKET LOG
+  try {
+    const logChannel = await client.channels.fetch(
+      CONFIG.ticketLogChannel
+    );
+
+    if (logChannel && logChannel.isTextBased()) {
+      const logEmbed = new EmbedBuilder()
+        .setColor(CONFIG.color)
+        .setTitle("AVENIX | TICKET GESCHLOSSEN")
+        .addFields(
+          {
+            name: "Ticket",
+            value: channel.name,
+            inline: true
+          },
+          {
+            name: "Ersteller",
+            value: ownerId ? `<@${ownerId}>` : "Unbekannt",
+            inline: true
+          },
+          {
+            name: "Geschlossen von",
+            value: `${interaction.user}`,
+            inline: true
+          }
+        )
+        .setTimestamp();
+
+      await logChannel.send({
+        embeds: [logEmbed]
+      });
+    }
+
+  } catch (error) {
+    console.error("Ticket-Log-Fehler:", error);
+  }
+
+  setTimeout(async () => {
+    try {
+      await channel.delete(
+        "AVENIX Ticket geschlossen"
+      );
+    } catch (error) {
+      console.error("Ticket-Löschfehler:", error);
+    }
+  }, 5000);
 }
 
 // ==========================================
@@ -414,38 +621,35 @@ async function createTicket(interaction, categoryKey) {
 client.on(Events.InteractionCreate, async interaction => {
   try {
 
+    // SPRACHE WECHSELN
+    if (
+      interaction.isButton() &&
+      (
+        interaction.customId === "avenix_language_en" ||
+        interaction.customId === "avenix_language_de"
+      )
+    ) {
+      const language =
+        interaction.customId === "avenix_language_en"
+          ? "en"
+          : "de";
+
+      const panel = buildVerifyPanel(language);
+
+      await interaction.update({
+        embeds: [panel.embed],
+        components: panel.components
+      });
+
+      return;
+    }
+
     // VERIFY
     if (
       interaction.isButton() &&
       interaction.customId === "avenix_verify"
     ) {
-      await interaction.deferReply({ ephemeral: true });
-
-      const role = await interaction.guild.roles.fetch(
-        CONFIG.verifyRole
-      );
-
-      if (!role) {
-        return interaction.editReply(
-          "Die Member-Rolle wurde nicht gefunden."
-        );
-      }
-
-      const member = await interaction.guild.members.fetch(
-        interaction.user.id
-      );
-
-      if (member.roles.cache.has(role.id)) {
-        return interaction.editReply(
-          "Du bist bereits verifiziert! 💜"
-        );
-      }
-
-      await member.roles.add(role);
-
-      return interaction.editReply(
-        "Du hast dich erfolgreich verifiziert! Willkommen bei AVENIX. 💜"
-      );
+      return verifyMember(interaction);
     }
 
     // TICKET AUSWAHL
@@ -464,86 +668,7 @@ client.on(Events.InteractionCreate, async interaction => {
       interaction.isButton() &&
       interaction.customId === "avenix_ticket_close"
     ) {
-      const channel = interaction.channel;
-
-      if (
-        !channel ||
-        !channel.topic?.startsWith("AVENIX_TICKET")
-      ) {
-        return interaction.reply({
-          content: "Das ist kein gültiges AVENIX Ticket.",
-          ephemeral: true
-        });
-      }
-
-      const member = await interaction.guild.members.fetch(
-        interaction.user.id
-      );
-
-      const ownerId = channel.topic.match(/owner:(\d+)/)?.[1];
-
-      const isOwner = interaction.user.id === ownerId;
-      const isTeam = member.roles.cache.has(CONFIG.teamRole);
-      const isAdmin = member.permissions.has(
-        PermissionFlagsBits.Administrator
-      );
-
-      if (!isOwner && !isTeam && !isAdmin) {
-        return interaction.reply({
-          content: "Du darfst dieses Ticket nicht schließen.",
-          ephemeral: true
-        });
-      }
-
-      await interaction.reply({
-        content: "🔒 Dieses Ticket wird in 5 Sekunden geschlossen.",
-        ephemeral: true
-      });
-
-      // TICKET LOG
-      try {
-        const logChannel = await client.channels.fetch(
-          CONFIG.ticketLogChannel
-        );
-
-        if (logChannel && logChannel.isTextBased()) {
-          const logEmbed = new EmbedBuilder()
-            .setColor(CONFIG.color)
-            .setTitle("AVENIX | TICKET GESCHLOSSEN")
-            .addFields(
-              {
-                name: "Ticket",
-                value: channel.name,
-                inline: true
-              },
-              {
-                name: "Ersteller",
-                value: ownerId ? `<@${ownerId}>` : "Unbekannt",
-                inline: true
-              },
-              {
-                name: "Geschlossen von",
-                value: `${interaction.user}`,
-                inline: true
-              }
-            )
-            .setTimestamp();
-
-          await logChannel.send({
-            embeds: [logEmbed]
-          });
-        }
-      } catch (error) {
-        console.error("Ticket-Log-Fehler:", error);
-      }
-
-      setTimeout(async () => {
-        try {
-          await channel.delete("AVENIX Ticket geschlossen");
-        } catch (error) {
-          console.error("Ticket-Löschfehler:", error);
-        }
-      }, 5000);
+      return closeTicket(interaction);
     }
 
   } catch (error) {
@@ -585,4 +710,6 @@ if (!process.env.DISCORD_TOKEN) {
   );
 }
 
-client.login(process.env.DISCORD_TOKEN);
+client.login(process.env.DISCORD_TOKEN).catch(error => {
+  console.error("AVENIX Login-Fehler:", error);
+});
