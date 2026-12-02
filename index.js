@@ -644,6 +644,7 @@ async function voteSuggestion(interaction, type) {
     }).catch(() => {});
   }
 }
+
 // ==========================================
 // MODERATION: BAN
 // ==========================================
@@ -1407,7 +1408,6 @@ async function endGiveaway(giveawayId) {
       }
     }
 
-    // Zufällige Gewinner-Auswahl
     for (let i = validParticipants.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [validParticipants[i], validParticipants[j]] =
@@ -1604,6 +1604,293 @@ async function joinGiveaway(interaction) {
 }
 
 // ==========================================
+// AVENIX PREISLISTE SYSTEM
+// ==========================================
+
+const PRICE_CHANNEL_NAME = "💰・preisliste";
+const PRICE_EMBED_TITLE = "💜 AVENIX SERVICE | PREISLISTE";
+const PRICE_FILE = path.join(__dirname, "avenix-pricelist.json");
+
+function loadPriceData() {
+  try {
+    if (!fs.existsSync(PRICE_FILE)) {
+      return {};
+    }
+
+    const data = JSON.parse(fs.readFileSync(PRICE_FILE, "utf8"));
+
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      return {};
+    }
+
+    return data;
+  } catch (error) {
+    console.error("Preisliste-Datei Fehler:", error);
+    return {};
+  }
+}
+
+const priceData = loadPriceData();
+
+function savePriceData() {
+  try {
+    fs.writeFileSync(PRICE_FILE, JSON.stringify(priceData, null, 2));
+  } catch (error) {
+    console.error("Preisliste speichern fehlgeschlagen:", error);
+  }
+}
+
+function buildPriceListEmbed() {
+  return new EmbedBuilder()
+    .setColor(CONFIG.color)
+    .setTitle(PRICE_EMBED_TITLE)
+    .setDescription(
+      "Willkommen bei **AVENIX Service**!\n\n" +
+      "Hier findest du unsere aktuellen Bot-Systeme und Leistungen."
+    )
+    .addFields(
+      {
+        name: "👋 1. WELCOME-SYSTEM",
+        value:
+          "• Automatische Begrüßung neuer Mitglieder\n" +
+          "• Anzeige der Mitgliederanzahl"
+      },
+      {
+        name: "✅ 2. VERIFY-SYSTEM",
+        value:
+          "• Verifizierungsbutton\n" +
+          "• Automatische Rollenvergabe\n" +
+          "• Deutsch und Englisch"
+      },
+      {
+        name: "🎫 3. TICKET-SYSTEM",
+        value:
+          "• Ticket-Kategorien nach Kundenwunsch\n" +
+          "• Individuelle Ticket-Auswahl\n" +
+          "• Team-Benachrichtigungen\n" +
+          "• Ticket-Schließen-Funktion\n" +
+          "• Ticket-Logs"
+      },
+      {
+        name: "💡 4. VORSCHLÄGE-SYSTEM",
+        value:
+          "• Vorschläge einreichen\n" +
+          "• Abstimmung mit 👍 und 👎\n" +
+          "• Speicherung der Stimmen"
+      },
+      {
+        name: "🛡️ 5. MODERATIONS-SYSTEM",
+        value:
+          "• /ban und /unban\n" +
+          "• /kick und /timeout\n" +
+          "• Berechtigungskontrolle"
+      },
+      {
+        name: "📋 6. MOD-LOG-SYSTEM",
+        value:
+          "• Moderationsaktionen protokollieren\n" +
+          "• Wichtige Server-Aktionen erfassen\n" +
+          "• Eigener Mod-Log-Kanal"
+      },
+      {
+        name: "📊 7. STATS-SYSTEM",
+        value:
+          "• Mitglieder- und Online-Anzeige\n" +
+          "• Bot- und Boost-Anzeige\n" +
+          "• Anzeige offener Tickets\n" +
+          "• Automatische Aktualisierung"
+      },
+      {
+        name: "🎉 8. GIVEAWAY-SYSTEM",
+        value:
+          "• Giveaways mit Gewinn und Laufzeit\n" +
+          "• Teilnahme per Button\n" +
+          "• Zufällige Gewinner-Auswahl\n" +
+          "• Wiederherstellung nach Bot-Neustart"
+      },
+      {
+        name: "⚙️ 9. SLASH-COMMAND-SYSTEM",
+        value:
+          "• Commands nach Kundenwunsch\n" +
+          "• Individuelle Befehle und Funktionen\n" +
+          "• Anpassung an den Discord-Server"
+      },
+      {
+        name: "💎 AVENIX BASIS-PAKET",
+        value:
+          "**15 € einmalig**\n\n" +
+          "Alle oben aufgeführten Grundsysteme sind enthalten."
+      },
+      {
+        name: "🔧 EINRICHTUNG & SERVICE",
+        value:
+          "• Bot wird von mir bereitgestellt\n" +
+          "• Einrichtung direkt auf deinem Discord-Server\n" +
+          "• Anpassung nach Absprache"
+      },
+      {
+        name: "💰 ZUSATZWÜNSCHE",
+        value:
+          "• Weitere Systeme kosten extra\n" +
+          "• Zusätzliche Commands kosten extra\n" +
+          "• Individuelle Anpassungen gegen Aufpreis\n" +
+          "• Preise werden vorher abgesprochen"
+      }
+    )
+    .setFooter({
+      text: "AVENIX Service • Dein Discord. Deine Systeme."
+    })
+    .setTimestamp();
+}
+
+async function getPriceListChannel(guild) {
+  const channels = await guild.channels.fetch();
+
+  return channels.find(channel =>
+    channel &&
+    channel.type === ChannelType.GuildText &&
+    channel.name === PRICE_CHANNEL_NAME
+  );
+}
+
+async function findPriceListMessage(channel) {
+  // Zuerst die gespeicherte Nachrichten-ID versuchen.
+  const savedMessageId = priceData.messageId;
+
+  if (savedMessageId) {
+    const savedMessage = await channel.messages
+      .fetch(savedMessageId)
+      .catch(() => null);
+
+    if (
+      savedMessage &&
+      savedMessage.author.id === client.user.id
+    ) {
+      return savedMessage;
+    }
+  }
+
+  // Falls keine gespeicherte Nachricht vorhanden ist,
+  // die letzten 100 Nachrichten durchsuchen.
+  const messages = await channel.messages.fetch({ limit: 100 });
+
+  return messages.find(message =>
+    message.author.id === client.user.id &&
+    message.embeds.some(embed => embed.title === PRICE_EMBED_TITLE)
+  ) || null;
+}
+
+async function updatePriceList(interaction) {
+  if (!interaction.guild) {
+    return interaction.reply({
+      content: "Dieser Befehl funktioniert nur auf einem Server.",
+      ephemeral: true
+    });
+  }
+
+  const member = await interaction.guild.members.fetch(interaction.user.id);
+
+  if (
+    !member.permissions.has(PermissionFlagsBits.Administrator) &&
+    interaction.guild.ownerId !== interaction.user.id
+  ) {
+    return interaction.reply({
+      content: "Nur Administratoren dürfen die Preisliste verwalten.",
+      ephemeral: true
+    });
+  }
+
+  await interaction.deferReply({ ephemeral: true });
+
+  try {
+    const channel = await getPriceListChannel(interaction.guild);
+
+    if (!channel) {
+      return interaction.editReply(
+        "Der Kanal 💰・preisliste wurde nicht gefunden. Bitte prüfe den Kanalnamen."
+      );
+    }
+
+    const existing = await findPriceListMessage(channel);
+    const embed = buildPriceListEmbed();
+
+    if (existing) {
+      await existing.edit({
+        embeds: [embed],
+        components: []
+      });
+
+      priceData.messageId = existing.id;
+      priceData.channelId = channel.id;
+      savePriceData();
+
+      return interaction.editReply(
+        "💜 Die bestehende Preisliste wurde erfolgreich aktualisiert!"
+      );
+    }
+
+    const message = await channel.send({
+      embeds: [embed]
+    });
+
+    priceData.messageId = message.id;
+    priceData.channelId = channel.id;
+    savePriceData();
+
+    return interaction.editReply(
+      `💜 Die dauerhafte Preisliste wurde erstellt!\n${message.url}`
+    );
+  } catch (error) {
+    console.error("Preisliste-Fehler:", error);
+
+    return interaction.editReply(
+      "Die Preisliste konnte nicht erstellt oder aktualisiert werden. Prüfe bitte die Bot-Berechtigungen."
+    ).catch(() => {});
+  }
+}
+
+async function showPriceList(interaction) {
+  if (!interaction.guild) {
+    return interaction.reply({
+      content: "Dieser Befehl funktioniert nur auf einem Server.",
+      ephemeral: true
+    });
+  }
+
+  try {
+    const channel = await getPriceListChannel(interaction.guild);
+
+    if (!channel) {
+      return interaction.reply({
+        content: "Der Preisliste-Kanal wurde nicht gefunden.",
+        ephemeral: true
+      });
+    }
+
+    const existing = await findPriceListMessage(channel);
+
+    if (!existing) {
+      return interaction.reply({
+        content: "Die Preisliste wurde noch nicht eingerichtet.",
+        ephemeral: true
+      });
+    }
+
+    return interaction.reply({
+      content: `💜 Hier findest du unsere Preisliste: ${existing.url}`,
+      ephemeral: true
+    });
+  } catch (error) {
+    console.error("Preisliste-Anzeige Fehler:", error);
+
+    return interaction.reply({
+      content: "Die Preisliste konnte nicht geladen werden.",
+      ephemeral: true
+    }).catch(() => {});
+  }
+}
+
+// ==========================================
 // SLASH COMMANDS REGISTRIEREN
 // ==========================================
 
@@ -1658,7 +1945,6 @@ async function registerCommands() {
         option.setName("grund").setDescription("Grund für den Timeout").setMaxLength(400).setRequired(false)
       ),
 
-    // NEUER BEFEHL: GIVEAWAY
     new SlashCommandBuilder()
       .setName("giveaway")
       .setDescription("Startet ein AVENIX Giveaway.")
@@ -1681,7 +1967,25 @@ async function registerCommands() {
           .setMinValue(1)
           .setMaxValue(20)
           .setRequired(true)
-      )
+      ),
+
+    // ========================================
+    // PREISLISTE COMMANDS
+    // ========================================
+
+    new SlashCommandBuilder()
+      .setName("preisliste-setup")
+      .setDescription("Erstellt die dauerhafte AVENIX Preisliste.")
+      .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+
+    new SlashCommandBuilder()
+      .setName("preisliste-update")
+      .setDescription("Aktualisiert die bestehende AVENIX Preisliste.")
+      .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+
+    new SlashCommandBuilder()
+      .setName("preisliste")
+      .setDescription("Zeigt den Link zur AVENIX Preisliste.")
   ];
 
   const rest = new REST({ version: "10" }).setToken(process.env.DISCORD_TOKEN);
@@ -1704,6 +2008,9 @@ async function registerCommands() {
     console.log("/timeout");
     console.log("/vorschlag-panel");
     console.log("/giveaway");
+    console.log("/preisliste-setup");
+    console.log("/preisliste-update");
+    console.log("/preisliste");
     console.log("Server:", CONFIG.guildId);
     console.log("--------------------------------");
   } catch (error) {
@@ -1734,6 +2041,18 @@ client.on(Events.InteractionCreate, async interaction => {
       if (interaction.commandName === "kick") return handleKickCommand(interaction);
       if (interaction.commandName === "timeout") return handleTimeoutCommand(interaction);
       if (interaction.commandName === "giveaway") return handleCreateGiveaway(interaction);
+
+      // PREISLISTE BEFEHLE
+      if (
+        interaction.commandName === "preisliste-setup" ||
+        interaction.commandName === "preisliste-update"
+      ) {
+        return updatePriceList(interaction);
+      }
+
+      if (interaction.commandName === "preisliste") {
+        return showPriceList(interaction);
+      }
     }
 
     // GIVEAWAY TEILNAHME
