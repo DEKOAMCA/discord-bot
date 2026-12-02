@@ -18,8 +18,8 @@ const {
   Routes
 } = require("discord.js");
 
-const fs = require("fs");
-const path = require("path");
+const fs = require("node:fs");
+const path = require("node:path");
 
 // ==========================================
 // AVENIX SERVICE CONFIG
@@ -40,8 +40,10 @@ const CONFIG = {
   verifyChannel: "1572968883281993871",
   verifyRole: "1572968882426220578",
 
-  // VORSCHLAG SYSTEM
-  suggestionChannel: "1577694728089112748"
+  suggestionChannel: "1577694728089112748",
+
+  // Eigene Moderationsrolle
+  moderatorRole: "1577698534881239150"
 };
 
 // ==========================================
@@ -91,25 +93,41 @@ const TICKET_CATEGORIES = {
 };
 
 // ==========================================
-// VORSCHLÄGE SPEICHERN
+// VORSCHLÄGE UND STIMMEN SPEICHERN
 // ==========================================
 
 const VOTE_FILE = path.join(__dirname, "avenix-votes.json");
 
 function loadVotes() {
   try {
-    if (!fs.existsSync(VOTE_FILE)) {
+    if (!fs.existsSync(VOTE_FILE)) return {};
+
+    const parsed = JSON.parse(
+      fs.readFileSync(VOTE_FILE, "utf8")
+    );
+
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return {};
     }
 
-    return JSON.parse(
-      fs.readFileSync(VOTE_FILE, "utf8")
-    );
+    for (const [id, data] of Object.entries(parsed)) {
+      if (!data || typeof data !== "object") {
+        delete parsed[id];
+        continue;
+      }
+
+      data.up = Array.isArray(data.up) ? data.up : [];
+      data.down = Array.isArray(data.down) ? data.down : [];
+    }
+
+    return parsed;
   } catch (error) {
     console.error("Vote-Datei konnte nicht geladen werden:", error);
     return {};
   }
 }
+
+const suggestionVotes = loadVotes();
 
 function saveVotes() {
   try {
@@ -122,7 +140,8 @@ function saveVotes() {
   }
 }
 
-const suggestionVotes = loadVotes();
+// Sprache des Vorschlags-Panels
+let suggestionLanguage = "de";
 
 // ==========================================
 // CLIENT
@@ -219,9 +238,7 @@ client.on(Events.GuildMemberAdd, async member => {
       })
       .setTimestamp();
 
-    await channel.send({
-      embeds: [embed]
-    });
+    await channel.send({ embeds: [embed] });
 
   } catch (error) {
     console.error("Welcome-Fehler:", error);
@@ -268,13 +285,11 @@ async function createTicketPanel() {
       }))
     );
 
-  const row = new ActionRowBuilder().addComponents(menu);
-
   await ensurePanel(
     CONFIG.ticketPanelChannel,
     "AVENIX SERVICE | TICKETS",
     embed,
-    [row]
+    [new ActionRowBuilder().addComponents(menu)]
   );
 }
 
@@ -337,7 +352,7 @@ function buildVerifyPanel(language = "de") {
 async function createVerifyPanel() {
   const panel = buildVerifyPanel("de");
 
-  await ensurePanel(
+  return ensurePanel(
     CONFIG.verifyChannel,
     "AVENIX | VERIFY",
     panel.embed,
@@ -346,41 +361,71 @@ async function createVerifyPanel() {
 }
 
 // ==========================================
-// VORSCHLAG PANEL
+// VORSCHLAG PANEL - DEUTSCH / ENGLISH
 // ==========================================
 
-async function createSuggestionPanel() {
+function buildSuggestionPanel(language = "de") {
+  const german = language === "de";
+
   const embed = new EmbedBuilder()
     .setColor(CONFIG.color)
     .setTitle("AVENIX | VORSCHLÄGE 💡")
     .setDescription(
-      "Du hast eine Idee oder einen Verbesserungsvorschlag?\n\n" +
-      "Dann teile ihn mit unserer Community!\n\n" +
-      "Klicke auf den Button unten, um deinen Vorschlag einzureichen.\n\n" +
-      "Andere Mitglieder können anschließend mit 👍 oder 👎 abstimmen."
+      german
+        ? "Du hast eine Idee oder einen Verbesserungsvorschlag?\n\n" +
+          "Dann teile ihn mit unserer Community!\n\n" +
+          "Klicke auf **Vorschlag einreichen**, um deinen Vorschlag zu veröffentlichen.\n\n" +
+          "Andere Mitglieder können anschließend mit 👍 oder 👎 abstimmen."
+        : "Do you have an idea or suggestion for improvement?\n\n" +
+          "Share it with our community!\n\n" +
+          "Click **Submit suggestion** to publish your suggestion.\n\n" +
+          "Other members can then vote with 👍 or 👎."
     )
     .addFields({
-      name: "📌 Hinweis",
-      value:
-        "Bitte achte auf einen freundlichen Umgang und beschreibe deine Vorschläge möglichst genau."
+      name: german ? "📌 Hinweis" : "📌 Note",
+      value: german
+        ? "Bitte bleibe freundlich und beschreibe deine Vorschläge möglichst genau."
+        : "Please be respectful and describe your suggestions as clearly as possible."
     })
     .setFooter({
-      text: "AVENIX Service • Vorschlags-System"
+      text: "AVENIX Service • Suggestions"
     });
 
-  const button = new ButtonBuilder()
+  const createButton = new ButtonBuilder()
     .setCustomId("avenix_suggestion_create")
-    .setLabel("Vorschlag einreichen")
+    .setLabel(german ? "Vorschlag einreichen" : "Submit suggestion")
     .setEmoji("💡")
     .setStyle(ButtonStyle.Primary);
 
-  const row = new ActionRowBuilder().addComponents(button);
+  const languageButton = new ButtonBuilder()
+    .setCustomId(
+      german
+        ? "avenix_suggestion_language_en"
+        : "avenix_suggestion_language_de"
+    )
+    .setLabel(german ? "English" : "Deutsch")
+    .setEmoji(german ? "🇬🇧" : "🇩🇪")
+    .setStyle(ButtonStyle.Secondary);
+
+  return {
+    embed,
+    components: [
+      new ActionRowBuilder().addComponents(
+        createButton,
+        languageButton
+      )
+    ]
+  };
+}
+
+async function createSuggestionPanel() {
+  const panel = buildSuggestionPanel(suggestionLanguage);
 
   return ensurePanel(
     CONFIG.suggestionChannel,
     "AVENIX | VORSCHLÄGE 💡",
-    embed,
-    [row]
+    panel.embed,
+    panel.components
   );
 }
 
@@ -422,26 +467,42 @@ function buildSuggestionEmbed(data, messageId) {
 }
 
 // ==========================================
-// VORSCHLAG EINREICHEN
+// VORSCHLAG FORMULAR
 // ==========================================
 
 async function openSuggestionModal(interaction) {
+  const german = suggestionLanguage === "de";
+
   const modal = new ModalBuilder()
     .setCustomId("avenix_suggestion_modal")
-    .setTitle("Vorschlag einreichen");
+    .setTitle(
+      german ? "Vorschlag einreichen" : "Submit suggestion"
+    );
 
   const titleInput = new TextInputBuilder()
     .setCustomId("suggestion_title")
-    .setLabel("Titel deines Vorschlags")
-    .setPlaceholder("Gib deinem Vorschlag einen Titel")
+    .setLabel(
+      german ? "Titel deines Vorschlags" : "Suggestion title"
+    )
+    .setPlaceholder(
+      german
+        ? "Gib deinem Vorschlag einen Titel"
+        : "Give your suggestion a title"
+    )
     .setStyle(TextInputStyle.Short)
     .setMaxLength(100)
     .setRequired(true);
 
   const descriptionInput = new TextInputBuilder()
     .setCustomId("suggestion_description")
-    .setLabel("Beschreibung")
-    .setPlaceholder("Beschreibe deinen Vorschlag genauer...")
+    .setLabel(
+      german ? "Beschreibung" : "Description"
+    )
+    .setPlaceholder(
+      german
+        ? "Beschreibe deinen Vorschlag genauer..."
+        : "Describe your suggestion..."
+    )
     .setStyle(TextInputStyle.Paragraph)
     .setMaxLength(4000)
     .setRequired(true);
@@ -492,8 +553,6 @@ async function submitSuggestion(interaction) {
       authorId: interaction.user.id
     };
 
-    // Erstellt eine vorläufige Nachricht,
-    // damit die Nachrichten-ID für die Stimmen bekannt ist.
     const message = await channel.send({
       embeds: [
         new EmbedBuilder()
@@ -536,7 +595,9 @@ async function submitSuggestion(interaction) {
     });
 
     await interaction.editReply(
-      "Dein Vorschlag wurde erfolgreich veröffentlicht! 💜"
+      suggestionLanguage === "de"
+        ? "Dein Vorschlag wurde veröffentlicht! 💜"
+        : "Your suggestion has been published! 💜"
     );
 
   } catch (error) {
@@ -558,7 +619,6 @@ async function voteSuggestion(interaction, type) {
   try {
     const messageId = interaction.message.id;
     const userId = interaction.user.id;
-
     const data = suggestionVotes[messageId];
 
     if (!data) {
@@ -568,12 +628,19 @@ async function voteSuggestion(interaction, type) {
       });
     }
 
-    // Benutzer aus beiden Listen entfernen.
+    data.up = Array.isArray(data.up) ? data.up : [];
+    data.down = Array.isArray(data.down) ? data.down : [];
+
+    const alreadyVoted = data[type].includes(userId);
+
     data.up = data.up.filter(id => id !== userId);
     data.down = data.down.filter(id => id !== userId);
 
-    // Neue Stimme hinzufügen.
-    data[type].push(userId);
+    // Gleichen Button erneut drücken = Stimme zurücknehmen.
+    // Anderen Button drücken = Stimme wechseln.
+    if (!alreadyVoted) {
+      data[type].push(userId);
+    }
 
     saveVotes();
 
@@ -584,8 +651,9 @@ async function voteSuggestion(interaction, type) {
     });
 
     await interaction.followUp({
-      content:
-        type === "up"
+      content: alreadyVoted
+        ? "Deine Stimme wurde zurückgenommen."
+        : type === "up"
           ? "Du hast mit 👍 abgestimmt!"
           : "Du hast mit 👎 abgestimmt!",
       ephemeral: true
@@ -596,6 +664,195 @@ async function voteSuggestion(interaction, type) {
 
     await interaction.followUp({
       content: "Beim Abstimmen ist ein Fehler aufgetreten.",
+      ephemeral: true
+    }).catch(() => {});
+  }
+}
+
+// ==========================================
+// MODERATIONSROLLE PRÜFEN
+// ==========================================
+
+async function hasModeratorRole(interaction) {
+  if (!interaction.guild) return false;
+
+  const member = await interaction.guild.members.fetch(
+    interaction.user.id
+  );
+
+  return member.roles.cache.has(CONFIG.moderatorRole);
+}
+
+// ==========================================
+// BAN UND UNBAN
+// ==========================================
+
+async function handleBanCommand(interaction) {
+  if (!interaction.guild) {
+    return interaction.reply({
+      content: "Dieser Befehl funktioniert nur auf einem Server.",
+      ephemeral: true
+    });
+  }
+
+  if (!(await hasModeratorRole(interaction))) {
+    return interaction.reply({
+      content: "Du benötigst die AVENIX Moderationsrolle, um diesen Befehl zu nutzen.",
+      ephemeral: true
+    });
+  }
+
+  const guild = interaction.guild;
+  const targetUser = interaction.options.getUser("user", true);
+  const reason = interaction.options.getString("grund") || "Kein Grund angegeben";
+
+  if (targetUser.id === interaction.user.id) {
+    return interaction.reply({
+      content: "Du kannst dich nicht selbst bannen.",
+      ephemeral: true
+    });
+  }
+
+  if (targetUser.id === client.user.id) {
+    return interaction.reply({
+      content: "Der Bot kann nicht gebannt werden.",
+      ephemeral: true
+    });
+  }
+
+  if (targetUser.id === guild.ownerId) {
+    return interaction.reply({
+      content: "Der Serverbesitzer kann nicht gebannt werden.",
+      ephemeral: true
+    });
+  }
+
+  try {
+    const botMember = await guild.members.fetchMe();
+
+    if (!botMember.permissions.has(PermissionFlagsBits.BanMembers)) {
+      return interaction.reply({
+        content: "Der Bot benötigt die Berechtigung **Mitglieder bannen**.",
+        ephemeral: true
+      });
+    }
+
+    const moderator = await guild.members.fetch(interaction.user.id);
+    const targetMember = await guild.members.fetch(targetUser.id)
+      .catch(() => null);
+
+    if (!targetMember) {
+      return interaction.reply({
+        content: "Dieser Benutzer ist nicht auf dem Server. Verwende zum Entbannen `/unban`.",
+        ephemeral: true
+      });
+    }
+
+    if (
+      moderator.id !== guild.ownerId &&
+      moderator.roles.highest.comparePositionTo(targetMember.roles.highest) <= 0
+    ) {
+      return interaction.reply({
+        content: "Du kannst keine Mitglieder mit einer gleich hohen oder höheren Rolle bannen.",
+        ephemeral: true
+      });
+    }
+
+    if (
+      botMember.roles.highest.comparePositionTo(targetMember.roles.highest) <= 0
+    ) {
+      return interaction.reply({
+        content: "Die Bot-Rolle steht nicht hoch genug, um diesen Benutzer zu bannen.",
+        ephemeral: true
+      });
+    }
+
+    await guild.members.ban(targetUser.id, {
+      reason: `Von ${interaction.user.tag} gebannt: ${reason.slice(0, 400)}`
+    });
+
+    return interaction.reply({
+      content:
+        `🔨 **${targetUser.tag}** wurde gebannt.\n` +
+        `**Grund:** ${reason}`,
+      ephemeral: true
+    });
+
+  } catch (error) {
+    console.error("Ban-Fehler:", error);
+
+    return interaction.reply({
+      content: "Der Bann ist fehlgeschlagen. Prüfe die Bot-Berechtigungen und die Rollenposition.",
+      ephemeral: true
+    }).catch(() => {});
+  }
+}
+
+async function handleUnbanCommand(interaction) {
+  if (!interaction.guild) {
+    return interaction.reply({
+      content: "Dieser Befehl funktioniert nur auf einem Server.",
+      ephemeral: true
+    });
+  }
+
+  if (!(await hasModeratorRole(interaction))) {
+    return interaction.reply({
+      content: "Du benötigst die AVENIX Moderationsrolle, um diesen Befehl zu nutzen.",
+      ephemeral: true
+    });
+  }
+
+  const guild = interaction.guild;
+  const userId = interaction.options
+    .getString("user_id", true)
+    .trim();
+
+  const reason = interaction.options.getString("grund") || "Kein Grund angegeben";
+
+  if (!/^\d{17,20}$/.test(userId)) {
+    return interaction.reply({
+      content: "Bitte gib eine gültige Discord-Benutzer-ID ein.",
+      ephemeral: true
+    });
+  }
+
+  try {
+    const botMember = await guild.members.fetchMe();
+
+    if (!botMember.permissions.has(PermissionFlagsBits.BanMembers)) {
+      return interaction.reply({
+        content: "Der Bot benötigt die Berechtigung **Mitglieder bannen**.",
+        ephemeral: true
+      });
+    }
+
+    const ban = await guild.bans.fetch(userId).catch(() => null);
+
+    if (!ban) {
+      return interaction.reply({
+        content: "Dieser Benutzer ist nicht auf dem Server gebannt.",
+        ephemeral: true
+      });
+    }
+
+    await guild.members.unban(
+      userId,
+      `Von ${interaction.user.tag} entbannt: ${reason.slice(0, 400)}`
+    );
+
+    return interaction.reply({
+      content:
+        `✅ **${ban.user.tag}** wurde entbannt.\n` +
+        `**Grund:** ${reason}`,
+      ephemeral: true
+    });
+
+  } catch (error) {
+    console.error("Unban-Fehler:", error);
+
+    return interaction.reply({
+      content: "Das Entbannen ist fehlgeschlagen. Prüfe die Bot-Berechtigungen.",
       ephemeral: true
     }).catch(() => {});
   }
@@ -663,15 +920,12 @@ async function createTicket(interaction, categoryKey) {
       name: `ticket-${safeName}`,
       type: ChannelType.GuildText,
       parent: category.categoryId,
-
       topic: `AVENIX_TICKET owner:${user.id} type:${categoryKey}`,
 
       permissionOverwrites: [
         {
           id: guild.roles.everyone.id,
-          deny: [
-            PermissionFlagsBits.ViewChannel
-          ]
+          deny: [PermissionFlagsBits.ViewChannel]
         },
         {
           id: user.id,
@@ -728,14 +982,12 @@ async function createTicket(interaction, categoryKey) {
       .setEmoji("🔒")
       .setStyle(ButtonStyle.Danger);
 
-    const row = new ActionRowBuilder().addComponents(
-      closeButton
-    );
-
     await channel.send({
       content: `<@&${CONFIG.teamRole}>`,
       embeds: [embed],
-      components: [row],
+      components: [
+        new ActionRowBuilder().addComponents(closeButton)
+      ],
       allowedMentions: {
         roles: [CONFIG.teamRole]
       }
@@ -801,10 +1053,7 @@ async function verifyMember(interaction) {
       );
     }
 
-    await member.roles.add(
-      role,
-      "AVENIX Verification"
-    );
+    await member.roles.add(role, "AVENIX Verification");
 
     const description =
       interaction.message.embeds[0]?.description || "";
@@ -897,9 +1146,7 @@ async function closeTicket(interaction) {
         )
         .setTimestamp();
 
-      await logChannel.send({
-        embeds: [logEmbed]
-      });
+      await logChannel.send({ embeds: [logEmbed] });
     }
 
   } catch (error) {
@@ -908,9 +1155,7 @@ async function closeTicket(interaction) {
 
   setTimeout(async () => {
     try {
-      await channel.delete(
-        "AVENIX Ticket geschlossen"
-      );
+      await channel.delete("AVENIX Ticket geschlossen");
     } catch (error) {
       console.error("Ticket-Löschfehler:", error);
     }
@@ -918,7 +1163,7 @@ async function closeTicket(interaction) {
 }
 
 // ==========================================
-// SLASH COMMAND REGISTRIEREN
+// SLASH COMMANDS REGISTRIEREN
 // ==========================================
 
 async function registerCommands() {
@@ -928,6 +1173,40 @@ async function registerCommands() {
       .setDescription("Erstellt oder aktualisiert das AVENIX Vorschlags-Panel.")
       .setDefaultMemberPermissions(
         PermissionFlagsBits.ManageGuild
+      ),
+
+    new SlashCommandBuilder()
+      .setName("ban")
+      .setDescription("Bannt einen Benutzer vom Server.")
+      .addUserOption(option =>
+        option
+          .setName("user")
+          .setDescription("Benutzer, der gebannt werden soll")
+          .setRequired(true)
+      )
+      .addStringOption(option =>
+        option
+          .setName("grund")
+          .setDescription("Grund für den Bann")
+          .setMaxLength(400)
+          .setRequired(false)
+      ),
+
+    new SlashCommandBuilder()
+      .setName("unban")
+      .setDescription("Entbannt einen Benutzer.")
+      .addStringOption(option =>
+        option
+          .setName("user_id")
+          .setDescription("Discord-ID des Benutzers")
+          .setRequired(true)
+      )
+      .addStringOption(option =>
+        option
+          .setName("grund")
+          .setDescription("Grund für den Unban")
+          .setMaxLength(400)
+          .setRequired(false)
       )
   ];
 
@@ -955,7 +1234,7 @@ async function registerCommands() {
 client.on(Events.InteractionCreate, async interaction => {
   try {
 
-    // SLASH COMMAND
+    // SLASH COMMANDS
     if (interaction.isChatInputCommand()) {
       if (interaction.commandName === "vorschlag-panel") {
         const success = await createSuggestionPanel();
@@ -967,6 +1246,14 @@ client.on(Events.InteractionCreate, async interaction => {
           ephemeral: true
         });
       }
+
+      if (interaction.commandName === "ban") {
+        return handleBanCommand(interaction);
+      }
+
+      if (interaction.commandName === "unban") {
+        return handleUnbanCommand(interaction);
+      }
     }
 
     // VORSCHLAG PANEL BUTTON
@@ -975,6 +1262,29 @@ client.on(Events.InteractionCreate, async interaction => {
       interaction.customId === "avenix_suggestion_create"
     ) {
       return openSuggestionModal(interaction);
+    }
+
+    // VORSCHLAG SPRACHE WECHSELN
+    if (
+      interaction.isButton() &&
+      (
+        interaction.customId === "avenix_suggestion_language_en" ||
+        interaction.customId === "avenix_suggestion_language_de"
+      )
+    ) {
+      suggestionLanguage =
+        interaction.customId === "avenix_suggestion_language_en"
+          ? "en"
+          : "de";
+
+      const panel = buildSuggestionPanel(suggestionLanguage);
+
+      await interaction.update({
+        embeds: [panel.embed],
+        components: panel.components
+      });
+
+      return;
     }
 
     // VORSCHLAG FORMULAR
@@ -1000,7 +1310,7 @@ client.on(Events.InteractionCreate, async interaction => {
       return voteSuggestion(interaction, "down");
     }
 
-    // SPRACHE WECHSELN
+    // VERIFY SPRACHE WECHSELN
     if (
       interaction.isButton() &&
       (
