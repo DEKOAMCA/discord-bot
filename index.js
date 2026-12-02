@@ -28,6 +28,8 @@ const path = require("node:path");
 const CONFIG = {
   color: 0x9410d1,
 
+  guildId: "1572968882426220576",
+
   welcomeChannel: "1572968883281993869",
   welcomeBanner: "https://media.galaxybot.app/server/1572968882426220576/a2c478a5-20ca-4424-9bb1-8b250666a3a4.png",
 
@@ -42,7 +44,6 @@ const CONFIG = {
 
   suggestionChannel: "1577694728089112748",
 
-  // Eigene Moderationsrolle
   moderatorRole: "1577698534881239150"
 };
 
@@ -93,7 +94,7 @@ const TICKET_CATEGORIES = {
 };
 
 // ==========================================
-// VORSCHLÄGE UND STIMMEN SPEICHERN
+// VORSCHLÄGE SPEICHERN
 // ==========================================
 
 const VOTE_FILE = path.join(__dirname, "avenix-votes.json");
@@ -121,8 +122,9 @@ function loadVotes() {
     }
 
     return parsed;
+
   } catch (error) {
-    console.error("Vote-Datei konnte nicht geladen werden:", error);
+    console.error("Vote-Datei Fehler:", error);
     return {};
   }
 }
@@ -136,11 +138,10 @@ function saveVotes() {
       JSON.stringify(suggestionVotes, null, 2)
     );
   } catch (error) {
-    console.error("Vote-Datei konnte nicht gespeichert werden:", error);
+    console.error("Vote speichern fehlgeschlagen:", error);
   }
 }
 
-// Sprache des Vorschlags-Panels
 let suggestionLanguage = "de";
 
 // ==========================================
@@ -167,7 +168,9 @@ async function ensurePanel(channelId, title, embed, components = []) {
       return false;
     }
 
-    const messages = await channel.messages.fetch({ limit: 100 });
+    const messages = await channel.messages.fetch({
+      limit: 100
+    });
 
     const existing = messages.find(message =>
       message.author.id === client.user.id &&
@@ -238,7 +241,9 @@ client.on(Events.GuildMemberAdd, async member => {
       })
       .setTimestamp();
 
-    await channel.send({ embeds: [embed] });
+    await channel.send({
+      embeds: [embed]
+    });
 
   } catch (error) {
     console.error("Welcome-Fehler:", error);
@@ -294,7 +299,7 @@ async function createTicketPanel() {
 }
 
 // ==========================================
-// VERIFY PANEL - DEUTSCH / ENGLISH
+// VERIFY PANEL
 // ==========================================
 
 function buildVerifyPanel(language = "de") {
@@ -361,7 +366,7 @@ async function createVerifyPanel() {
 }
 
 // ==========================================
-// VORSCHLAG PANEL - DEUTSCH / ENGLISH
+// VORSCHLAG PANEL
 // ==========================================
 
 function buildSuggestionPanel(language = "de") {
@@ -560,7 +565,7 @@ async function submitSuggestion(interaction) {
           .setTitle(`💡 ${title}`)
           .setDescription(description)
           .setFooter({
-            text: "AVENIX Service • Vorschlags-System"
+            text: "AVENIX Service • Suggestions"
           })
       ]
     });
@@ -636,8 +641,6 @@ async function voteSuggestion(interaction, type) {
     data.up = data.up.filter(id => id !== userId);
     data.down = data.down.filter(id => id !== userId);
 
-    // Gleichen Button erneut drücken = Stimme zurücknehmen.
-    // Anderen Button drücken = Stimme wechseln.
     if (!alreadyVoted) {
       data[type].push(userId);
     }
@@ -684,7 +687,7 @@ async function hasModeratorRole(interaction) {
 }
 
 // ==========================================
-// BAN UND UNBAN
+// BAN COMMAND
 // ==========================================
 
 async function handleBanCommand(interaction) {
@@ -697,14 +700,15 @@ async function handleBanCommand(interaction) {
 
   if (!(await hasModeratorRole(interaction))) {
     return interaction.reply({
-      content: "Du benötigst die AVENIX Moderationsrolle, um diesen Befehl zu nutzen.",
+      content: "Du benötigst die AVENIX Moderationsrolle.",
       ephemeral: true
     });
   }
 
   const guild = interaction.guild;
   const targetUser = interaction.options.getUser("user", true);
-  const reason = interaction.options.getString("grund") || "Kein Grund angegeben";
+  const reason = interaction.options.getString("grund") ||
+    "Kein Grund angegeben";
 
   if (targetUser.id === interaction.user.id) {
     return interaction.reply({
@@ -732,18 +736,19 @@ async function handleBanCommand(interaction) {
 
     if (!botMember.permissions.has(PermissionFlagsBits.BanMembers)) {
       return interaction.reply({
-        content: "Der Bot benötigt die Berechtigung **Mitglieder bannen**.",
+        content: "Der Bot benötigt die Berechtigung Mitglieder bannen.",
         ephemeral: true
       });
     }
 
     const moderator = await guild.members.fetch(interaction.user.id);
+
     const targetMember = await guild.members.fetch(targetUser.id)
       .catch(() => null);
 
     if (!targetMember) {
       return interaction.reply({
-        content: "Dieser Benutzer ist nicht auf dem Server. Verwende zum Entbannen `/unban`.",
+        content: "Dieser Benutzer ist nicht auf dem Server. Verwende /unban.",
         ephemeral: true
       });
     }
@@ -753,7 +758,7 @@ async function handleBanCommand(interaction) {
       moderator.roles.highest.comparePositionTo(targetMember.roles.highest) <= 0
     ) {
       return interaction.reply({
-        content: "Du kannst keine Mitglieder mit einer gleich hohen oder höheren Rolle bannen.",
+        content: "Deine höchste Rolle muss über der Rolle des Zielmitglieds stehen.",
         ephemeral: true
       });
     }
@@ -773,20 +778,24 @@ async function handleBanCommand(interaction) {
 
     return interaction.reply({
       content:
-        `🔨 **${targetUser.tag}** wurde gebannt.\n` +
+        `🔨 **${targetUser.tag}** wurde erfolgreich gebannt.\n` +
         `**Grund:** ${reason}`,
       ephemeral: true
     });
 
   } catch (error) {
-    console.error("Ban-Fehler:", error);
+    console.error("BAN FEHLER:", error);
 
     return interaction.reply({
-      content: "Der Bann ist fehlgeschlagen. Prüfe die Bot-Berechtigungen und die Rollenposition.",
+      content: `Der Bann ist fehlgeschlagen. Fehler: ${error.message}`,
       ephemeral: true
     }).catch(() => {});
   }
 }
+
+// ==========================================
+// UNBAN COMMAND
+// ==========================================
 
 async function handleUnbanCommand(interaction) {
   if (!interaction.guild) {
@@ -798,17 +807,19 @@ async function handleUnbanCommand(interaction) {
 
   if (!(await hasModeratorRole(interaction))) {
     return interaction.reply({
-      content: "Du benötigst die AVENIX Moderationsrolle, um diesen Befehl zu nutzen.",
+      content: "Du benötigst die AVENIX Moderationsrolle.",
       ephemeral: true
     });
   }
 
   const guild = interaction.guild;
+
   const userId = interaction.options
     .getString("user_id", true)
     .trim();
 
-  const reason = interaction.options.getString("grund") || "Kein Grund angegeben";
+  const reason = interaction.options.getString("grund") ||
+    "Kein Grund angegeben";
 
   if (!/^\d{17,20}$/.test(userId)) {
     return interaction.reply({
@@ -822,7 +833,7 @@ async function handleUnbanCommand(interaction) {
 
     if (!botMember.permissions.has(PermissionFlagsBits.BanMembers)) {
       return interaction.reply({
-        content: "Der Bot benötigt die Berechtigung **Mitglieder bannen**.",
+        content: "Der Bot benötigt die Berechtigung Mitglieder bannen.",
         ephemeral: true
       });
     }
@@ -843,16 +854,16 @@ async function handleUnbanCommand(interaction) {
 
     return interaction.reply({
       content:
-        `✅ **${ban.user.tag}** wurde entbannt.\n` +
+        `✅ **${ban.user.tag}** wurde erfolgreich entbannt.\n` +
         `**Grund:** ${reason}`,
       ephemeral: true
     });
 
   } catch (error) {
-    console.error("Unban-Fehler:", error);
+    console.error("UNBAN FEHLER:", error);
 
     return interaction.reply({
-      content: "Das Entbannen ist fehlgeschlagen. Prüfe die Bot-Berechtigungen.",
+      content: `Das Entbannen ist fehlgeschlagen. Fehler: ${error.message}`,
       ephemeral: true
     }).catch(() => {});
   }
@@ -1001,8 +1012,7 @@ async function createTicket(interaction, categoryKey) {
     console.error("Ticket-Erstellungsfehler:", error);
 
     await interaction.editReply({
-      content:
-        "Beim Erstellen deines Tickets ist ein Fehler aufgetreten. Bitte informiere das Team."
+      content: "Beim Erstellen deines Tickets ist ein Fehler aufgetreten."
     }).catch(() => {});
   }
 }
@@ -1023,7 +1033,7 @@ async function verifyMember(interaction) {
 
     if (!role) {
       return interaction.editReply(
-        "Verified-Rolle nicht gefunden. Bitte informiere das Team."
+        "Verified-Rolle nicht gefunden."
       );
     }
 
@@ -1072,7 +1082,7 @@ async function verifyMember(interaction) {
     console.error("Verify-Fehler:", error);
 
     return interaction.editReply(
-      "Die Verifizierung ist fehlgeschlagen. Bitte informiere das Team."
+      "Die Verifizierung ist fehlgeschlagen."
     ).catch(() => {});
   }
 }
@@ -1146,7 +1156,9 @@ async function closeTicket(interaction) {
         )
         .setTimestamp();
 
-      await logChannel.send({ embeds: [logEmbed] });
+      await logChannel.send({
+        embeds: [logEmbed]
+      });
     }
 
   } catch (error) {
@@ -1214,16 +1226,30 @@ async function registerCommands() {
     .setToken(process.env.DISCORD_TOKEN);
 
   try {
+    if (!client.application) {
+      throw new Error("Discord Application wurde nicht geladen.");
+    }
+
     await rest.put(
-      Routes.applicationCommands(client.user.id),
+      Routes.applicationGuildCommands(
+        client.application.id,
+        CONFIG.guildId
+      ),
       {
         body: commands.map(command => command.toJSON())
       }
     );
 
-    console.log("Slash Commands registriert.");
+    console.log("--------------------------------");
+    console.log("AVENIX SLASH COMMANDS REGISTRIERT");
+    console.log("/ban");
+    console.log("/unban");
+    console.log("/vorschlag-panel");
+    console.log("Server:", CONFIG.guildId);
+    console.log("--------------------------------");
+
   } catch (error) {
-    console.error("Slash-Command-Fehler:", error);
+    console.error("Slash-Command-Registrierung fehlgeschlagen:", error);
   }
 }
 
@@ -1236,13 +1262,14 @@ client.on(Events.InteractionCreate, async interaction => {
 
     // SLASH COMMANDS
     if (interaction.isChatInputCommand()) {
+
       if (interaction.commandName === "vorschlag-panel") {
         const success = await createSuggestionPanel();
 
         return interaction.reply({
           content: success
             ? "Das AVENIX Vorschlags-Panel wurde erstellt bzw. aktualisiert! 💜"
-            : "Das Panel konnte nicht erstellt werden. Prüfe die Channel-ID und Bot-Rechte.",
+            : "Das Panel konnte nicht erstellt werden.",
           ephemeral: true
         });
       }
@@ -1256,7 +1283,7 @@ client.on(Events.InteractionCreate, async interaction => {
       }
     }
 
-    // VORSCHLAG PANEL BUTTON
+    // VORSCHLAG ERSTELLEN
     if (
       interaction.isButton() &&
       interaction.customId === "avenix_suggestion_create"
@@ -1264,7 +1291,7 @@ client.on(Events.InteractionCreate, async interaction => {
       return openSuggestionModal(interaction);
     }
 
-    // VORSCHLAG SPRACHE WECHSELN
+    // VORSCHLAG SPRACHE
     if (
       interaction.isButton() &&
       (
@@ -1295,7 +1322,7 @@ client.on(Events.InteractionCreate, async interaction => {
       return submitSuggestion(interaction);
     }
 
-    // VORSCHLAG ABSTIMMUNG
+    // DAFÜR
     if (
       interaction.isButton() &&
       interaction.customId === "avenix_suggestion_up"
@@ -1303,6 +1330,7 @@ client.on(Events.InteractionCreate, async interaction => {
       return voteSuggestion(interaction, "up");
     }
 
+    // DAGEGEN
     if (
       interaction.isButton() &&
       interaction.customId === "avenix_suggestion_down"
@@ -1310,7 +1338,7 @@ client.on(Events.InteractionCreate, async interaction => {
       return voteSuggestion(interaction, "down");
     }
 
-    // VERIFY SPRACHE WECHSELN
+    // VERIFY SPRACHE
     if (
       interaction.isButton() &&
       (
@@ -1384,6 +1412,12 @@ client.once(Events.ClientReady, async () => {
   console.log("--------------------------------");
   console.log(`AVENIX BOT ONLINE: ${client.user.tag}`);
   console.log("--------------------------------");
+
+  console.log("Verbunden mit Servern:");
+
+  client.guilds.cache.forEach(guild => {
+    console.log(`${guild.name} | ${guild.id}`);
+  });
 
   await registerCommands();
 
