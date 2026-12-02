@@ -9,8 +9,17 @@ const {
   StringSelectMenuBuilder,
   ChannelType,
   PermissionFlagsBits,
-  Events
+  Events,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle,
+  SlashCommandBuilder,
+  REST,
+  Routes
 } = require("discord.js");
+
+const fs = require("fs");
+const path = require("path");
 
 // ==========================================
 // AVENIX SERVICE CONFIG
@@ -29,7 +38,10 @@ const CONFIG = {
   teamRole: "1573762731713237042",
 
   verifyChannel: "1572968883281993871",
-  verifyRole: "1572968882426220578"
+  verifyRole: "1572968882426220578",
+
+  // VORSCHLAG SYSTEM
+  suggestionChannel: "1577694728089112748"
 };
 
 // ==========================================
@@ -79,6 +91,40 @@ const TICKET_CATEGORIES = {
 };
 
 // ==========================================
+// VORSCHLÄGE SPEICHERN
+// ==========================================
+
+const VOTE_FILE = path.join(__dirname, "avenix-votes.json");
+
+function loadVotes() {
+  try {
+    if (!fs.existsSync(VOTE_FILE)) {
+      return {};
+    }
+
+    return JSON.parse(
+      fs.readFileSync(VOTE_FILE, "utf8")
+    );
+  } catch (error) {
+    console.error("Vote-Datei konnte nicht geladen werden:", error);
+    return {};
+  }
+}
+
+function saveVotes() {
+  try {
+    fs.writeFileSync(
+      VOTE_FILE,
+      JSON.stringify(suggestionVotes, null, 2)
+    );
+  } catch (error) {
+    console.error("Vote-Datei konnte nicht gespeichert werden:", error);
+  }
+}
+
+const suggestionVotes = loadVotes();
+
+// ==========================================
 // CLIENT
 // ==========================================
 
@@ -99,7 +145,7 @@ async function ensurePanel(channelId, title, embed, components = []) {
 
     if (!channel || !channel.isTextBased() || !channel.messages) {
       console.error("Panel-Channel nicht gefunden:", channelId);
-      return;
+      return false;
     }
 
     const messages = await channel.messages.fetch({ limit: 100 });
@@ -116,7 +162,7 @@ async function ensurePanel(channelId, title, embed, components = []) {
       });
 
       console.log("Panel aktualisiert:", title);
-      return;
+      return true;
     }
 
     await channel.send({
@@ -125,9 +171,11 @@ async function ensurePanel(channelId, title, embed, components = []) {
     });
 
     console.log("Panel erstellt:", title);
+    return true;
 
   } catch (error) {
     console.error("Panel-Fehler:", title, error);
+    return false;
   }
 }
 
@@ -295,6 +343,262 @@ async function createVerifyPanel() {
     panel.embed,
     panel.components
   );
+}
+
+// ==========================================
+// VORSCHLAG PANEL
+// ==========================================
+
+async function createSuggestionPanel() {
+  const embed = new EmbedBuilder()
+    .setColor(CONFIG.color)
+    .setTitle("AVENIX | VORSCHLÄGE 💡")
+    .setDescription(
+      "Du hast eine Idee oder einen Verbesserungsvorschlag?\n\n" +
+      "Dann teile ihn mit unserer Community!\n\n" +
+      "Klicke auf den Button unten, um deinen Vorschlag einzureichen.\n\n" +
+      "Andere Mitglieder können anschließend mit 👍 oder 👎 abstimmen."
+    )
+    .addFields({
+      name: "📌 Hinweis",
+      value:
+        "Bitte achte auf einen freundlichen Umgang und beschreibe deine Vorschläge möglichst genau."
+    })
+    .setFooter({
+      text: "AVENIX Service • Vorschlags-System"
+    });
+
+  const button = new ButtonBuilder()
+    .setCustomId("avenix_suggestion_create")
+    .setLabel("Vorschlag einreichen")
+    .setEmoji("💡")
+    .setStyle(ButtonStyle.Primary);
+
+  const row = new ActionRowBuilder().addComponents(button);
+
+  return ensurePanel(
+    CONFIG.suggestionChannel,
+    "AVENIX | VORSCHLÄGE 💡",
+    embed,
+    [row]
+  );
+}
+
+// ==========================================
+// VORSCHLAG EMBED
+// ==========================================
+
+function buildSuggestionEmbed(data, messageId) {
+  const votes = suggestionVotes[messageId] || {
+    up: [],
+    down: []
+  };
+
+  return new EmbedBuilder()
+    .setColor(CONFIG.color)
+    .setTitle(`💡 ${data.title}`)
+    .setDescription(data.description)
+    .addFields(
+      {
+        name: "👍 Dafür",
+        value: `${votes.up.length}`,
+        inline: true
+      },
+      {
+        name: "👎 Dagegen",
+        value: `${votes.down.length}`,
+        inline: true
+      },
+      {
+        name: "Eingereicht von",
+        value: `<@${data.authorId}>`,
+        inline: false
+      }
+    )
+    .setFooter({
+      text: "AVENIX Service • Vorschlags-System"
+    })
+    .setTimestamp();
+}
+
+// ==========================================
+// VORSCHLAG EINREICHEN
+// ==========================================
+
+async function openSuggestionModal(interaction) {
+  const modal = new ModalBuilder()
+    .setCustomId("avenix_suggestion_modal")
+    .setTitle("Vorschlag einreichen");
+
+  const titleInput = new TextInputBuilder()
+    .setCustomId("suggestion_title")
+    .setLabel("Titel deines Vorschlags")
+    .setPlaceholder("Gib deinem Vorschlag einen Titel")
+    .setStyle(TextInputStyle.Short)
+    .setMaxLength(100)
+    .setRequired(true);
+
+  const descriptionInput = new TextInputBuilder()
+    .setCustomId("suggestion_description")
+    .setLabel("Beschreibung")
+    .setPlaceholder("Beschreibe deinen Vorschlag genauer...")
+    .setStyle(TextInputStyle.Paragraph)
+    .setMaxLength(4000)
+    .setRequired(true);
+
+  modal.addComponents(
+    new ActionRowBuilder().addComponents(titleInput),
+    new ActionRowBuilder().addComponents(descriptionInput)
+  );
+
+  await interaction.showModal(modal);
+}
+
+// ==========================================
+// VORSCHLAG ABSENDEN
+// ==========================================
+
+async function submitSuggestion(interaction) {
+  await interaction.deferReply({ ephemeral: true });
+
+  try {
+    const title = interaction.fields
+      .getTextInputValue("suggestion_title")
+      .trim();
+
+    const description = interaction.fields
+      .getTextInputValue("suggestion_description")
+      .trim();
+
+    if (!title || !description) {
+      return interaction.editReply(
+        "Bitte fülle beide Felder aus."
+      );
+    }
+
+    const channel = await client.channels.fetch(
+      CONFIG.suggestionChannel
+    );
+
+    if (!channel || !channel.isTextBased()) {
+      return interaction.editReply(
+        "Der Vorschlags-Channel wurde nicht gefunden."
+      );
+    }
+
+    const data = {
+      title,
+      description,
+      authorId: interaction.user.id
+    };
+
+    // Erstellt eine vorläufige Nachricht,
+    // damit die Nachrichten-ID für die Stimmen bekannt ist.
+    const message = await channel.send({
+      embeds: [
+        new EmbedBuilder()
+          .setColor(CONFIG.color)
+          .setTitle(`💡 ${title}`)
+          .setDescription(description)
+          .setFooter({
+            text: "AVENIX Service • Vorschlags-System"
+          })
+      ]
+    });
+
+    suggestionVotes[message.id] = {
+      ...data,
+      up: [],
+      down: []
+    };
+
+    saveVotes();
+
+    await message.edit({
+      embeds: [
+        buildSuggestionEmbed(data, message.id)
+      ],
+      components: [
+        new ActionRowBuilder().addComponents(
+          new ButtonBuilder()
+            .setCustomId("avenix_suggestion_up")
+            .setLabel("Dafür")
+            .setEmoji("👍")
+            .setStyle(ButtonStyle.Success),
+
+          new ButtonBuilder()
+            .setCustomId("avenix_suggestion_down")
+            .setLabel("Dagegen")
+            .setEmoji("👎")
+            .setStyle(ButtonStyle.Danger)
+        )
+      ]
+    });
+
+    await interaction.editReply(
+      "Dein Vorschlag wurde erfolgreich veröffentlicht! 💜"
+    );
+
+  } catch (error) {
+    console.error("Vorschlag-Fehler:", error);
+
+    await interaction.editReply(
+      "Dein Vorschlag konnte leider nicht veröffentlicht werden."
+    ).catch(() => {});
+  }
+}
+
+// ==========================================
+// VORSCHLAG ABSTIMMEN
+// ==========================================
+
+async function voteSuggestion(interaction, type) {
+  await interaction.deferUpdate();
+
+  try {
+    const messageId = interaction.message.id;
+    const userId = interaction.user.id;
+
+    const data = suggestionVotes[messageId];
+
+    if (!data) {
+      return interaction.followUp({
+        content: "Dieser Vorschlag konnte nicht gefunden werden.",
+        ephemeral: true
+      });
+    }
+
+    // Benutzer aus beiden Listen entfernen.
+    data.up = data.up.filter(id => id !== userId);
+    data.down = data.down.filter(id => id !== userId);
+
+    // Neue Stimme hinzufügen.
+    data[type].push(userId);
+
+    saveVotes();
+
+    await interaction.message.edit({
+      embeds: [
+        buildSuggestionEmbed(data, messageId)
+      ]
+    });
+
+    await interaction.followUp({
+      content:
+        type === "up"
+          ? "Du hast mit 👍 abgestimmt!"
+          : "Du hast mit 👎 abgestimmt!",
+      ephemeral: true
+    });
+
+  } catch (error) {
+    console.error("Abstimmungs-Fehler:", error);
+
+    await interaction.followUp({
+      content: "Beim Abstimmen ist ein Fehler aufgetreten.",
+      ephemeral: true
+    }).catch(() => {});
+  }
 }
 
 // ==========================================
@@ -565,7 +869,6 @@ async function closeTicket(interaction) {
     ephemeral: true
   });
 
-  // TICKET LOG
   try {
     const logChannel = await client.channels.fetch(
       CONFIG.ticketLogChannel
@@ -615,11 +918,87 @@ async function closeTicket(interaction) {
 }
 
 // ==========================================
+// SLASH COMMAND REGISTRIEREN
+// ==========================================
+
+async function registerCommands() {
+  const commands = [
+    new SlashCommandBuilder()
+      .setName("vorschlag-panel")
+      .setDescription("Erstellt oder aktualisiert das AVENIX Vorschlags-Panel.")
+      .setDefaultMemberPermissions(
+        PermissionFlagsBits.ManageGuild
+      )
+  ];
+
+  const rest = new REST({ version: "10" })
+    .setToken(process.env.DISCORD_TOKEN);
+
+  try {
+    await rest.put(
+      Routes.applicationCommands(client.user.id),
+      {
+        body: commands.map(command => command.toJSON())
+      }
+    );
+
+    console.log("Slash Commands registriert.");
+  } catch (error) {
+    console.error("Slash-Command-Fehler:", error);
+  }
+}
+
+// ==========================================
 // INTERACTION SYSTEM
 // ==========================================
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
+
+    // SLASH COMMAND
+    if (interaction.isChatInputCommand()) {
+      if (interaction.commandName === "vorschlag-panel") {
+        const success = await createSuggestionPanel();
+
+        return interaction.reply({
+          content: success
+            ? "Das AVENIX Vorschlags-Panel wurde erstellt bzw. aktualisiert! 💜"
+            : "Das Panel konnte nicht erstellt werden. Prüfe die Channel-ID und Bot-Rechte.",
+          ephemeral: true
+        });
+      }
+    }
+
+    // VORSCHLAG PANEL BUTTON
+    if (
+      interaction.isButton() &&
+      interaction.customId === "avenix_suggestion_create"
+    ) {
+      return openSuggestionModal(interaction);
+    }
+
+    // VORSCHLAG FORMULAR
+    if (
+      interaction.isModalSubmit() &&
+      interaction.customId === "avenix_suggestion_modal"
+    ) {
+      return submitSuggestion(interaction);
+    }
+
+    // VORSCHLAG ABSTIMMUNG
+    if (
+      interaction.isButton() &&
+      interaction.customId === "avenix_suggestion_up"
+    ) {
+      return voteSuggestion(interaction, "up");
+    }
+
+    if (
+      interaction.isButton() &&
+      interaction.customId === "avenix_suggestion_down"
+    ) {
+      return voteSuggestion(interaction, "down");
+    }
 
     // SPRACHE WECHSELN
     if (
@@ -696,8 +1075,11 @@ client.once(Events.ClientReady, async () => {
   console.log(`AVENIX BOT ONLINE: ${client.user.tag}`);
   console.log("--------------------------------");
 
+  await registerCommands();
+
   await createTicketPanel();
   await createVerifyPanel();
+  await createSuggestionPanel();
 });
 
 // ==========================================
