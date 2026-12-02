@@ -1,4 +1,3 @@
-
 const {
   Client,
   GatewayIntentBits,
@@ -9,6 +8,7 @@ const {
   StringSelectMenuBuilder,
   ChannelType,
   PermissionFlagsBits,
+  AuditLogEvent,
   Events,
   ModalBuilder,
   TextInputBuilder,
@@ -27,7 +27,6 @@ const path = require("node:path");
 
 const CONFIG = {
   color: 0x9410d1,
-
   guildId: "1572968882426220576",
 
   welcomeChannel: "1572968883281993869",
@@ -44,7 +43,8 @@ const CONFIG = {
 
   suggestionChannel: "1577694728089112748",
 
-  moderatorRole: "1577698534881239150"
+  moderatorRole: "1577698534881239150",
+  modLogChannel: "1577791311296209087"
 };
 
 // ==========================================
@@ -151,9 +151,96 @@ let suggestionLanguage = "de";
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMembers
+    GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.GuildModeration
   ]
 });
+
+// ==========================================
+// MOD LOG SYSTEM
+// ==========================================
+
+async function sendModLog(guild, {
+  title,
+  description,
+  moderator,
+  target,
+  reason,
+  color = CONFIG.color
+}) {
+  try {
+    const channel = await guild.channels.fetch(
+      CONFIG.modLogChannel
+    );
+
+    if (!channel || !channel.isTextBased()) {
+      console.error("Mod-Log-Channel nicht gefunden.");
+      return;
+    }
+
+    const embed = new EmbedBuilder()
+      .setColor(color)
+      .setTitle(title)
+      .setTimestamp();
+
+    if (description) {
+      embed.setDescription(description);
+    }
+
+    if (moderator) {
+      embed.addFields({
+        name: "Moderator",
+        value: `${moderator}`,
+        inline: true
+      });
+    }
+
+    if (target) {
+      embed.addFields({
+        name: "Betroffener Benutzer",
+        value: `${target}`,
+        inline: true
+      });
+    }
+
+    if (reason) {
+      embed.addFields({
+        name: "Grund",
+        value: String(reason).slice(0, 1024),
+        inline: false
+      });
+    }
+
+    embed.setFooter({
+      text: "AVENIX Service • Moderation Logs"
+    });
+
+    await channel.send({
+      embeds: [embed]
+    });
+
+  } catch (error) {
+    console.error("Mod-Log-Fehler:", error);
+  }
+}
+
+// ==========================================
+// MODERATIONSROLLE PRÜFEN
+// ==========================================
+
+async function hasModeratorRole(interaction) {
+  if (!interaction.guild) return false;
+
+  const member = await interaction.guild.members.fetch(
+    interaction.user.id
+  );
+
+  return (
+    member.roles.cache.has(CONFIG.moderatorRole) ||
+    member.permissions.has(PermissionFlagsBits.Administrator) ||
+    interaction.guild.ownerId === interaction.user.id
+  );
+}
 
 // ==========================================
 // PANEL SYSTEM
@@ -673,21 +760,7 @@ async function voteSuggestion(interaction, type) {
 }
 
 // ==========================================
-// MODERATIONSROLLE PRÜFEN
-// ==========================================
-
-async function hasModeratorRole(interaction) {
-  if (!interaction.guild) return false;
-
-  const member = await interaction.guild.members.fetch(
-    interaction.user.id
-  );
-
-  return member.roles.cache.has(CONFIG.moderatorRole);
-}
-
-// ==========================================
-// BAN COMMAND
+// MODERATION: BAN
 // ==========================================
 
 async function handleBanCommand(interaction) {
@@ -710,23 +783,13 @@ async function handleBanCommand(interaction) {
   const reason = interaction.options.getString("grund") ||
     "Kein Grund angegeben";
 
-  if (targetUser.id === interaction.user.id) {
+  if (
+    targetUser.id === interaction.user.id ||
+    targetUser.id === client.user.id ||
+    targetUser.id === guild.ownerId
+  ) {
     return interaction.reply({
-      content: "Du kannst dich nicht selbst bannen.",
-      ephemeral: true
-    });
-  }
-
-  if (targetUser.id === client.user.id) {
-    return interaction.reply({
-      content: "Der Bot kann nicht gebannt werden.",
-      ephemeral: true
-    });
-  }
-
-  if (targetUser.id === guild.ownerId) {
-    return interaction.reply({
-      content: "Der Serverbesitzer kann nicht gebannt werden.",
+      content: "Dieser Benutzer kann nicht gebannt werden.",
       ephemeral: true
     });
   }
@@ -776,6 +839,14 @@ async function handleBanCommand(interaction) {
       reason: `Von ${interaction.user.tag} gebannt: ${reason.slice(0, 400)}`
     });
 
+    await sendModLog(guild, {
+      title: "🔨 BENUTZER GEBANNT",
+      moderator: interaction.user,
+      target: `${targetUser.tag} (${targetUser.id})`,
+      reason,
+      color: 0xe74c3c
+    });
+
     return interaction.reply({
       content:
         `🔨 **${targetUser.tag}** wurde erfolgreich gebannt.\n` +
@@ -794,7 +865,7 @@ async function handleBanCommand(interaction) {
 }
 
 // ==========================================
-// UNBAN COMMAND
+// MODERATION: UNBAN
 // ==========================================
 
 async function handleUnbanCommand(interaction) {
@@ -852,6 +923,14 @@ async function handleUnbanCommand(interaction) {
       `Von ${interaction.user.tag} entbannt: ${reason.slice(0, 400)}`
     );
 
+    await sendModLog(guild, {
+      title: "✅ BENUTZER ENTBANNT",
+      moderator: interaction.user,
+      target: `${ban.user.tag} (${userId})`,
+      reason,
+      color: 0x2ecc71
+    });
+
     return interaction.reply({
       content:
         `✅ **${ban.user.tag}** wurde erfolgreich entbannt.\n` +
@@ -868,6 +947,274 @@ async function handleUnbanCommand(interaction) {
     }).catch(() => {});
   }
 }
+
+// ==========================================
+// MODERATION: KICK
+// ==========================================
+
+async function handleKickCommand(interaction) {
+  if (!interaction.guild) {
+    return interaction.reply({
+      content: "Dieser Befehl funktioniert nur auf einem Server.",
+      ephemeral: true
+    });
+  }
+
+  if (!(await hasModeratorRole(interaction))) {
+    return interaction.reply({
+      content: "Du benötigst die AVENIX Moderationsrolle.",
+      ephemeral: true
+    });
+  }
+
+  const guild = interaction.guild;
+  const targetUser = interaction.options.getUser("user", true);
+  const reason = interaction.options.getString("grund") ||
+    "Kein Grund angegeben";
+
+  if (
+    targetUser.id === interaction.user.id ||
+    targetUser.id === client.user.id ||
+    targetUser.id === guild.ownerId
+  ) {
+    return interaction.reply({
+      content: "Dieser Benutzer kann nicht gekickt werden.",
+      ephemeral: true
+    });
+  }
+
+  try {
+    const botMember = await guild.members.fetchMe();
+    const moderator = await guild.members.fetch(interaction.user.id);
+    const targetMember = await guild.members.fetch(targetUser.id);
+
+    if (!botMember.permissions.has(PermissionFlagsBits.KickMembers)) {
+      return interaction.reply({
+        content: "Der Bot benötigt die Berechtigung Mitglieder kicken.",
+        ephemeral: true
+      });
+    }
+
+    if (
+      moderator.id !== guild.ownerId &&
+      moderator.roles.highest.comparePositionTo(targetMember.roles.highest) <= 0
+    ) {
+      return interaction.reply({
+        content: "Deine höchste Rolle muss über der Rolle des Zielmitglieds stehen.",
+        ephemeral: true
+      });
+    }
+
+    if (
+      botMember.roles.highest.comparePositionTo(targetMember.roles.highest) <= 0
+    ) {
+      return interaction.reply({
+        content: "Die Bot-Rolle steht nicht hoch genug, um diesen Benutzer zu kicken.",
+        ephemeral: true
+      });
+    }
+
+    await targetMember.kick(
+      `Von ${interaction.user.tag} gekickt: ${reason.slice(0, 400)}`
+    );
+
+    await sendModLog(guild, {
+      title: "👢 BENUTZER GEKICKT",
+      moderator: interaction.user,
+      target: `${targetUser.tag} (${targetUser.id})`,
+      reason,
+      color: 0xe67e22
+    });
+
+    return interaction.reply({
+      content: `👢 **${targetUser.tag}** wurde gekickt.\n**Grund:** ${reason}`,
+      ephemeral: true
+    });
+
+  } catch (error) {
+    console.error("KICK FEHLER:", error);
+
+    return interaction.reply({
+      content: `Der Kick ist fehlgeschlagen. Fehler: ${error.message}`,
+      ephemeral: true
+    }).catch(() => {});
+  }
+}
+
+// ==========================================
+// MODERATION: TIMEOUT
+// ==========================================
+
+async function handleTimeoutCommand(interaction) {
+  if (!interaction.guild) {
+    return interaction.reply({
+      content: "Dieser Befehl funktioniert nur auf einem Server.",
+      ephemeral: true
+    });
+  }
+
+  if (!(await hasModeratorRole(interaction))) {
+    return interaction.reply({
+      content: "Du benötigst die AVENIX Moderationsrolle.",
+      ephemeral: true
+    });
+  }
+
+  const guild = interaction.guild;
+  const targetUser = interaction.options.getUser("user", true);
+  const duration = interaction.options.getInteger("minuten", true);
+  const reason = interaction.options.getString("grund") ||
+    "Kein Grund angegeben";
+
+  if (
+    targetUser.id === interaction.user.id ||
+    targetUser.id === client.user.id ||
+    targetUser.id === guild.ownerId
+  ) {
+    return interaction.reply({
+      content: "Dieser Benutzer kann keinen Timeout erhalten.",
+      ephemeral: true
+    });
+  }
+
+  try {
+    const botMember = await guild.members.fetchMe();
+    const moderator = await guild.members.fetch(interaction.user.id);
+    const targetMember = await guild.members.fetch(targetUser.id);
+
+    if (!botMember.permissions.has(PermissionFlagsBits.ModerateMembers)) {
+      return interaction.reply({
+        content: "Der Bot benötigt die Berechtigung Mitglieder moderieren.",
+        ephemeral: true
+      });
+    }
+
+    if (
+      moderator.id !== guild.ownerId &&
+      moderator.roles.highest.comparePositionTo(targetMember.roles.highest) <= 0
+    ) {
+      return interaction.reply({
+        content: "Deine höchste Rolle muss über der Rolle des Zielmitglieds stehen.",
+        ephemeral: true
+      });
+    }
+
+    if (
+      botMember.roles.highest.comparePositionTo(targetMember.roles.highest) <= 0
+    ) {
+      return interaction.reply({
+        content: "Die Bot-Rolle steht nicht hoch genug, um diesen Benutzer zu timeouten.",
+        ephemeral: true
+      });
+    }
+
+    await targetMember.timeout(
+      duration * 60 * 1000,
+      `Von ${interaction.user.tag} timeoutet: ${reason.slice(0, 400)}`
+    );
+
+    await sendModLog(guild, {
+      title: "⏳ TIMEOUT VERGEBEN",
+      moderator: interaction.user,
+      target: `${targetUser.tag} (${targetUser.id})`,
+      reason: `${reason}\nDauer: ${duration} Minute(n)`,
+      color: 0xf1c40f
+    });
+
+    return interaction.reply({
+      content:
+        `⏳ **${targetUser.tag}** hat einen Timeout erhalten.\n` +
+        `**Dauer:** ${duration} Minute(n)\n` +
+        `**Grund:** ${reason}`,
+      ephemeral: true
+    });
+
+  } catch (error) {
+    console.error("TIMEOUT FEHLER:", error);
+
+    return interaction.reply({
+      content: `Der Timeout ist fehlgeschlagen. Fehler: ${error.message}`,
+      ephemeral: true
+    }).catch(() => {});
+  }
+}
+
+// ==========================================
+// MANUELLE MODERATION IM AUDIT-LOG ERFASSEN
+// ==========================================
+
+client.on(Events.GuildAuditLogEntryCreate, async (entry, guild) => {
+  try {
+    // Aktionen des Bots werden bereits durch die Befehle geloggt.
+    if (entry.executorId === client.user.id) return;
+
+    const executor = entry.executor
+      ? `${entry.executor.tag || entry.executor.username} (${entry.executorId})`
+      : `Unbekannt (${entry.executorId || "keine ID"})`;
+
+    const target = entry.target
+      ? `${entry.target.tag || entry.target.username || entry.target.id}`
+      : `Unbekannt (${entry.targetId || "keine ID"})`;
+
+    const reason = entry.reason || "Kein Grund angegeben";
+
+    if (entry.action === AuditLogEvent.MemberBanAdd) {
+      await sendModLog(guild, {
+        title: "🔨 MANUELLER BANN",
+        moderator: executor,
+        target,
+        reason,
+        color: 0xe74c3c
+      });
+    }
+
+    if (entry.action === AuditLogEvent.MemberBanRemove) {
+      await sendModLog(guild, {
+        title: "✅ MANUELLER UNBANN",
+        moderator: executor,
+        target,
+        reason,
+        color: 0x2ecc71
+      });
+    }
+
+    if (entry.action === AuditLogEvent.MemberKick) {
+      await sendModLog(guild, {
+        title: "👢 MANUELLER KICK",
+        moderator: executor,
+        target,
+        reason,
+        color: 0xe67e22
+      });
+    }
+
+    if (entry.action === AuditLogEvent.MemberUpdate) {
+      const timeoutChange = entry.changes?.find(change =>
+        change.key === "communication_disabled_until"
+      );
+
+      if (timeoutChange) {
+        const timeoutActive = Boolean(timeoutChange.new);
+
+        await sendModLog(guild, {
+          title: timeoutActive
+            ? "⏳ TIMEOUT GESETZT"
+            : "✅ TIMEOUT ENTFERNT",
+          moderator: executor,
+          target,
+          reason,
+          description: timeoutActive
+            ? `Timeout bis: ${new Date(timeoutChange.new).toLocaleString("de-DE")}`
+            : "Der Timeout wurde entfernt.",
+          color: timeoutActive ? 0xf1c40f : 0x2ecc71
+        });
+      }
+    }
+
+  } catch (error) {
+    console.error("Audit-Log-Fehler:", error);
+  }
+});
 
 // ==========================================
 // TICKET ERSTELLEN
@@ -1219,6 +1566,48 @@ async function registerCommands() {
           .setDescription("Grund für den Unban")
           .setMaxLength(400)
           .setRequired(false)
+      ),
+
+    new SlashCommandBuilder()
+      .setName("kick")
+      .setDescription("Kickt einen Benutzer vom Server.")
+      .addUserOption(option =>
+        option
+          .setName("user")
+          .setDescription("Benutzer, der gekickt werden soll")
+          .setRequired(true)
+      )
+      .addStringOption(option =>
+        option
+          .setName("grund")
+          .setDescription("Grund für den Kick")
+          .setMaxLength(400)
+          .setRequired(false)
+      ),
+
+    new SlashCommandBuilder()
+      .setName("timeout")
+      .setDescription("Gibt einem Benutzer einen Timeout.")
+      .addUserOption(option =>
+        option
+          .setName("user")
+          .setDescription("Benutzer für den Timeout")
+          .setRequired(true)
+      )
+      .addIntegerOption(option =>
+        option
+          .setName("minuten")
+          .setDescription("Dauer in Minuten (1 bis 40320)")
+          .setMinValue(1)
+          .setMaxValue(40320)
+          .setRequired(true)
+      )
+      .addStringOption(option =>
+        option
+          .setName("grund")
+          .setDescription("Grund für den Timeout")
+          .setMaxLength(400)
+          .setRequired(false)
       )
   ];
 
@@ -1244,6 +1633,8 @@ async function registerCommands() {
     console.log("AVENIX SLASH COMMANDS REGISTRIERT");
     console.log("/ban");
     console.log("/unban");
+    console.log("/kick");
+    console.log("/timeout");
     console.log("/vorschlag-panel");
     console.log("Server:", CONFIG.guildId);
     console.log("--------------------------------");
@@ -1280,6 +1671,14 @@ client.on(Events.InteractionCreate, async interaction => {
 
       if (interaction.commandName === "unban") {
         return handleUnbanCommand(interaction);
+      }
+
+      if (interaction.commandName === "kick") {
+        return handleKickCommand(interaction);
+      }
+
+      if (interaction.commandName === "timeout") {
+        return handleTimeoutCommand(interaction);
       }
     }
 
