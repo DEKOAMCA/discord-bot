@@ -28,21 +28,15 @@ const path = require("node:path");
 const CONFIG = {
   color: 0x9410d1,
   guildId: "1572968882426220576",
-
   welcomeChannel: "1572968883281993869",
   welcomeBanner: "https://media.galaxybot.app/server/1572968882426220576/a2c478a5-20ca-4424-9bb1-8b250666a3a4.png",
-
   ticketPanelChannel: "1572968883793432611",
   ticketBanner: "https://cdn.discordapp.com/attachments/1573860865868824647/1577312074147561594/1CA31AF0-D053-414E-B2A2-52EFA4613597.png?ex=6b1019d7&is=6b0ec857&hm=8a69cc8d0987eb5353a93042fd6fcc5aed32f6ae106ae53526774bdd909ecf25",
-
   ticketLogChannel: "1573851855979544586",
   teamRole: "1573762731713237042",
-
   verifyChannel: "1572968883281993871",
   verifyRole: "1572968882426220578",
-
   suggestionChannel: "1577694728089112748",
-
   moderatorRole: "1577698534881239150",
   modLogChannel: "1577791311296209087"
 };
@@ -59,7 +53,6 @@ const TICKET_CATEGORIES = {
     categoryId: "1572968884120592432",
     message: "Beschreibe bitte deine Partnerschaftsanfrage."
   },
-
   support: {
     label: "Support Ticket",
     emoji: "🛠️",
@@ -67,7 +60,6 @@ const TICKET_CATEGORIES = {
     categoryId: "1572968884120592433",
     message: "Beschreibe bitte dein Problem."
   },
-
   order: {
     label: "Bestellung",
     emoji: "🛒",
@@ -75,7 +67,6 @@ const TICKET_CATEGORIES = {
     categoryId: "1572968884250746951",
     message: "Was möchtest du bei AVENIX bestellen?"
   },
-
   team: {
     label: "Team Bewerbung",
     emoji: "👥",
@@ -83,7 +74,6 @@ const TICKET_CATEGORIES = {
     categoryId: "1572968884389154847",
     message: "Erzähle uns etwas über dich und deine Bewerbung."
   },
-
   other: {
     label: "Sonstiges",
     emoji: "📩",
@@ -103,9 +93,7 @@ function loadVotes() {
   try {
     if (!fs.existsSync(VOTE_FILE)) return {};
 
-    const parsed = JSON.parse(
-      fs.readFileSync(VOTE_FILE, "utf8")
-    );
+    const parsed = JSON.parse(fs.readFileSync(VOTE_FILE, "utf8"));
 
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return {};
@@ -122,7 +110,6 @@ function loadVotes() {
     }
 
     return parsed;
-
   } catch (error) {
     console.error("Vote-Datei Fehler:", error);
     return {};
@@ -133,10 +120,7 @@ const suggestionVotes = loadVotes();
 
 function saveVotes() {
   try {
-    fs.writeFileSync(
-      VOTE_FILE,
-      JSON.stringify(suggestionVotes, null, 2)
-    );
+    fs.writeFileSync(VOTE_FILE, JSON.stringify(suggestionVotes, null, 2));
   } catch (error) {
     console.error("Vote speichern fehlgeschlagen:", error);
   }
@@ -170,9 +154,7 @@ async function sendModLog(guild, {
   color = CONFIG.color
 }) {
   try {
-    const channel = await guild.channels.fetch(
-      CONFIG.modLogChannel
-    );
+    const channel = await guild.channels.fetch(CONFIG.modLogChannel);
 
     if (!channel || !channel.isTextBased()) {
       console.error("Mod-Log-Channel nicht gefunden.");
@@ -184,9 +166,7 @@ async function sendModLog(guild, {
       .setTitle(title)
       .setTimestamp();
 
-    if (description) {
-      embed.setDescription(description);
-    }
+    if (description) embed.setDescription(description);
 
     if (moderator) {
       embed.addFields({
@@ -216,10 +196,7 @@ async function sendModLog(guild, {
       text: "AVENIX Service • Moderation Logs"
     });
 
-    await channel.send({
-      embeds: [embed]
-    });
-
+    await channel.send({ embeds: [embed] });
   } catch (error) {
     console.error("Mod-Log-Fehler:", error);
   }
@@ -232,9 +209,7 @@ async function sendModLog(guild, {
 async function hasModeratorRole(interaction) {
   if (!interaction.guild) return false;
 
-  const member = await interaction.guild.members.fetch(
-    interaction.user.id
-  );
+  const member = await interaction.guild.members.fetch(interaction.user.id);
 
   return (
     member.roles.cache.has(CONFIG.moderatorRole) ||
@@ -256,9 +231,7 @@ async function ensurePanel(channelId, title, embed, components = []) {
       return false;
     }
 
-    const messages = await channel.messages.fetch({
-      limit: 100
-    });
+    const messages = await channel.messages.fetch({ limit: 100 });
 
     const existing = messages.find(message =>
       message.author.id === client.user.id &&
@@ -266,23 +239,14 @@ async function ensurePanel(channelId, title, embed, components = []) {
     );
 
     if (existing) {
-      await existing.edit({
-        embeds: [embed],
-        components
-      });
-
+      await existing.edit({ embeds: [embed], components });
       console.log("Panel aktualisiert:", title);
       return true;
     }
 
-    await channel.send({
-      embeds: [embed],
-      components
-    });
-
+    await channel.send({ embeds: [embed], components });
     console.log("Panel erstellt:", title);
     return true;
-
   } catch (error) {
     console.error("Panel-Fehler:", title, error);
     return false;
@@ -295,10 +259,7 @@ async function ensurePanel(channelId, title, embed, components = []) {
 
 client.on(Events.GuildMemberAdd, async member => {
   try {
-    const channel = await client.channels.fetch(
-      CONFIG.welcomeChannel
-    );
-
+    const channel = await client.channels.fetch(CONFIG.welcomeChannel);
     if (!channel || !channel.isTextBased()) return;
 
     const embed = new EmbedBuilder()
@@ -313,26 +274,13 @@ client.on(Events.GuildMemberAdd, async member => {
       .setThumbnail(member.user.displayAvatarURL())
       .setImage(CONFIG.welcomeBanner)
       .addFields(
-        {
-          name: "Mitglied",
-          value: member.user.tag,
-          inline: true
-        },
-        {
-          name: "Mitglieder",
-          value: `${member.guild.memberCount}`,
-          inline: true
-        }
+        { name: "Mitglied", value: member.user.tag, inline: true },
+        { name: "Mitglieder", value: `${member.guild.memberCount}`, inline: true }
       )
-      .setFooter({
-        text: "AVENIX Service • Willkommen"
-      })
+      .setFooter({ text: "AVENIX Service • Willkommen" })
       .setTimestamp();
 
-    await channel.send({
-      embeds: [embed]
-    });
-
+    await channel.send({ embeds: [embed] });
   } catch (error) {
     console.error("Welcome-Fehler:", error);
   }
@@ -362,9 +310,7 @@ async function createTicketPanel() {
         "👥 Team Bewerbung\n" +
         "📩 Sonstiges"
     })
-    .setFooter({
-      text: "AVENIX Service • Ticket Support"
-    });
+    .setFooter({ text: "AVENIX Service • Ticket Support" });
 
   const menu = new StringSelectMenuBuilder()
     .setCustomId("avenix_ticket_select")
@@ -413,9 +359,7 @@ function buildVerifyPanel(language = "de") {
         ? "Klicke auf **Verifizieren**, um deine Member-Rolle zu erhalten."
         : "Click **Verify** to receive your member role."
     })
-    .setFooter({
-      text: "AVENIX Service • Verification System"
-    });
+    .setFooter({ text: "AVENIX Service • Verification System" });
 
   const verifyButton = new ButtonBuilder()
     .setCustomId("avenix_verify")
@@ -424,9 +368,7 @@ function buildVerifyPanel(language = "de") {
     .setStyle(ButtonStyle.Success);
 
   const languageButton = new ButtonBuilder()
-    .setCustomId(
-      german ? "avenix_language_en" : "avenix_language_de"
-    )
+    .setCustomId(german ? "avenix_language_en" : "avenix_language_de")
     .setLabel(german ? "English" : "Deutsch")
     .setEmoji(german ? "🇬🇧" : "🇩🇪")
     .setStyle(ButtonStyle.Primary);
@@ -434,10 +376,7 @@ function buildVerifyPanel(language = "de") {
   return {
     embed,
     components: [
-      new ActionRowBuilder().addComponents(
-        verifyButton,
-        languageButton
-      )
+      new ActionRowBuilder().addComponents(verifyButton, languageButton)
     ]
   };
 }
@@ -480,9 +419,7 @@ function buildSuggestionPanel(language = "de") {
         ? "Bitte bleibe freundlich und beschreibe deine Vorschläge möglichst genau."
         : "Please be respectful and describe your suggestions as clearly as possible."
     })
-    .setFooter({
-      text: "AVENIX Service • Suggestions"
-    });
+    .setFooter({ text: "AVENIX Service • Suggestions" });
 
   const createButton = new ButtonBuilder()
     .setCustomId("avenix_suggestion_create")
@@ -503,10 +440,7 @@ function buildSuggestionPanel(language = "de") {
   return {
     embed,
     components: [
-      new ActionRowBuilder().addComponents(
-        createButton,
-        languageButton
-      )
+      new ActionRowBuilder().addComponents(createButton, languageButton)
     ]
   };
 }
@@ -527,35 +461,18 @@ async function createSuggestionPanel() {
 // ==========================================
 
 function buildSuggestionEmbed(data, messageId) {
-  const votes = suggestionVotes[messageId] || {
-    up: [],
-    down: []
-  };
+  const votes = suggestionVotes[messageId] || { up: [], down: [] };
 
   return new EmbedBuilder()
     .setColor(CONFIG.color)
     .setTitle(`💡 ${data.title}`)
     .setDescription(data.description)
     .addFields(
-      {
-        name: "👍 Dafür",
-        value: `${votes.up.length}`,
-        inline: true
-      },
-      {
-        name: "👎 Dagegen",
-        value: `${votes.down.length}`,
-        inline: true
-      },
-      {
-        name: "Eingereicht von",
-        value: `<@${data.authorId}>`,
-        inline: false
-      }
+      { name: "👍 Dafür", value: `${votes.up.length}`, inline: true },
+      { name: "👎 Dagegen", value: `${votes.down.length}`, inline: true },
+      { name: "Eingereicht von", value: `<@${data.authorId}>`, inline: false }
     )
-    .setFooter({
-      text: "AVENIX Service • Vorschlags-System"
-    })
+    .setFooter({ text: "AVENIX Service • Vorschlags-System" })
     .setTimestamp();
 }
 
@@ -568,19 +485,13 @@ async function openSuggestionModal(interaction) {
 
   const modal = new ModalBuilder()
     .setCustomId("avenix_suggestion_modal")
-    .setTitle(
-      german ? "Vorschlag einreichen" : "Submit suggestion"
-    );
+    .setTitle(german ? "Vorschlag einreichen" : "Submit suggestion");
 
   const titleInput = new TextInputBuilder()
     .setCustomId("suggestion_title")
-    .setLabel(
-      german ? "Titel deines Vorschlags" : "Suggestion title"
-    )
+    .setLabel(german ? "Titel deines Vorschlags" : "Suggestion title")
     .setPlaceholder(
-      german
-        ? "Gib deinem Vorschlag einen Titel"
-        : "Give your suggestion a title"
+      german ? "Gib deinem Vorschlag einen Titel" : "Give your suggestion a title"
     )
     .setStyle(TextInputStyle.Short)
     .setMaxLength(100)
@@ -588,9 +499,7 @@ async function openSuggestionModal(interaction) {
 
   const descriptionInput = new TextInputBuilder()
     .setCustomId("suggestion_description")
-    .setLabel(
-      german ? "Beschreibung" : "Description"
-    )
+    .setLabel(german ? "Beschreibung" : "Description")
     .setPlaceholder(
       german
         ? "Beschreibe deinen Vorschlag genauer..."
@@ -616,28 +525,17 @@ async function submitSuggestion(interaction) {
   await interaction.deferReply({ ephemeral: true });
 
   try {
-    const title = interaction.fields
-      .getTextInputValue("suggestion_title")
-      .trim();
-
-    const description = interaction.fields
-      .getTextInputValue("suggestion_description")
-      .trim();
+    const title = interaction.fields.getTextInputValue("suggestion_title").trim();
+    const description = interaction.fields.getTextInputValue("suggestion_description").trim();
 
     if (!title || !description) {
-      return interaction.editReply(
-        "Bitte fülle beide Felder aus."
-      );
+      return interaction.editReply("Bitte fülle beide Felder aus.");
     }
 
-    const channel = await client.channels.fetch(
-      CONFIG.suggestionChannel
-    );
+    const channel = await client.channels.fetch(CONFIG.suggestionChannel);
 
     if (!channel || !channel.isTextBased()) {
-      return interaction.editReply(
-        "Der Vorschlags-Channel wurde nicht gefunden."
-      );
+      return interaction.editReply("Der Vorschlags-Channel wurde nicht gefunden.");
     }
 
     const data = {
@@ -652,9 +550,7 @@ async function submitSuggestion(interaction) {
           .setColor(CONFIG.color)
           .setTitle(`💡 ${title}`)
           .setDescription(description)
-          .setFooter({
-            text: "AVENIX Service • Suggestions"
-          })
+          .setFooter({ text: "AVENIX Service • Suggestions" })
       ]
     });
 
@@ -667,9 +563,7 @@ async function submitSuggestion(interaction) {
     saveVotes();
 
     await message.edit({
-      embeds: [
-        buildSuggestionEmbed(data, message.id)
-      ],
+      embeds: [buildSuggestionEmbed(data, message.id)],
       components: [
         new ActionRowBuilder().addComponents(
           new ButtonBuilder()
@@ -677,7 +571,6 @@ async function submitSuggestion(interaction) {
             .setLabel("Dafür")
             .setEmoji("👍")
             .setStyle(ButtonStyle.Success),
-
           new ButtonBuilder()
             .setCustomId("avenix_suggestion_down")
             .setLabel("Dagegen")
@@ -692,10 +585,8 @@ async function submitSuggestion(interaction) {
         ? "Dein Vorschlag wurde veröffentlicht! 💜"
         : "Your suggestion has been published! 💜"
     );
-
   } catch (error) {
     console.error("Vorschlag-Fehler:", error);
-
     await interaction.editReply(
       "Dein Vorschlag konnte leider nicht veröffentlicht werden."
     ).catch(() => {});
@@ -729,16 +620,12 @@ async function voteSuggestion(interaction, type) {
     data.up = data.up.filter(id => id !== userId);
     data.down = data.down.filter(id => id !== userId);
 
-    if (!alreadyVoted) {
-      data[type].push(userId);
-    }
+    if (!alreadyVoted) data[type].push(userId);
 
     saveVotes();
 
     await interaction.message.edit({
-      embeds: [
-        buildSuggestionEmbed(data, messageId)
-      ]
+      embeds: [buildSuggestionEmbed(data, messageId)]
     });
 
     await interaction.followUp({
@@ -749,1303 +636,11 @@ async function voteSuggestion(interaction, type) {
           : "Du hast mit 👎 abgestimmt!",
       ephemeral: true
     });
-
   } catch (error) {
     console.error("Abstimmungs-Fehler:", error);
-
     await interaction.followUp({
       content: "Beim Abstimmen ist ein Fehler aufgetreten.",
       ephemeral: true
     }).catch(() => {});
   }
 }
-
-// ==========================================
-// MODERATION: BAN
-// ==========================================
-
-async function handleBanCommand(interaction) {
-  if (!interaction.guild) {
-    return interaction.reply({
-      content: "Dieser Befehl funktioniert nur auf einem Server.",
-      ephemeral: true
-    });
-  }
-
-  if (!(await hasModeratorRole(interaction))) {
-    return interaction.reply({
-      content: "Du benötigst die AVENIX Moderationsrolle.",
-      ephemeral: true
-    });
-  }
-
-  const guild = interaction.guild;
-  const targetUser = interaction.options.getUser("user", true);
-  const reason = interaction.options.getString("grund") ||
-    "Kein Grund angegeben";
-
-  if (
-    targetUser.id === interaction.user.id ||
-    targetUser.id === client.user.id ||
-    targetUser.id === guild.ownerId
-  ) {
-    return interaction.reply({
-      content: "Dieser Benutzer kann nicht gebannt werden.",
-      ephemeral: true
-    });
-  }
-
-  try {
-    const botMember = await guild.members.fetchMe();
-
-    if (!botMember.permissions.has(PermissionFlagsBits.BanMembers)) {
-      return interaction.reply({
-        content: "Der Bot benötigt die Berechtigung Mitglieder bannen.",
-        ephemeral: true
-      });
-    }
-
-    const moderator = await guild.members.fetch(interaction.user.id);
-
-    const targetMember = await guild.members.fetch(targetUser.id)
-      .catch(() => null);
-
-    if (!targetMember) {
-      return interaction.reply({
-        content: "Dieser Benutzer ist nicht auf dem Server. Verwende /unban.",
-        ephemeral: true
-      });
-    }
-
-    if (
-      moderator.id !== guild.ownerId &&
-      moderator.roles.highest.comparePositionTo(targetMember.roles.highest) <= 0
-    ) {
-      return interaction.reply({
-        content: "Deine höchste Rolle muss über der Rolle des Zielmitglieds stehen.",
-        ephemeral: true
-      });
-    }
-
-    if (
-      botMember.roles.highest.comparePositionTo(targetMember.roles.highest) <= 0
-    ) {
-      return interaction.reply({
-        content: "Die Bot-Rolle steht nicht hoch genug, um diesen Benutzer zu bannen.",
-        ephemeral: true
-      });
-    }
-
-    await guild.members.ban(targetUser.id, {
-      reason: `Von ${interaction.user.tag} gebannt: ${reason.slice(0, 400)}`
-    });
-
-    await sendModLog(guild, {
-      title: "🔨 BENUTZER GEBANNT",
-      moderator: interaction.user,
-      target: `${targetUser.tag} (${targetUser.id})`,
-      reason,
-      color: 0xe74c3c
-    });
-
-    return interaction.reply({
-      content:
-        `🔨 **${targetUser.tag}** wurde erfolgreich gebannt.\n` +
-        `**Grund:** ${reason}`,
-      ephemeral: true
-    });
-
-  } catch (error) {
-    console.error("BAN FEHLER:", error);
-
-    return interaction.reply({
-      content: `Der Bann ist fehlgeschlagen. Fehler: ${error.message}`,
-      ephemeral: true
-    }).catch(() => {});
-  }
-}
-
-// ==========================================
-// MODERATION: UNBAN
-// ==========================================
-
-async function handleUnbanCommand(interaction) {
-  if (!interaction.guild) {
-    return interaction.reply({
-      content: "Dieser Befehl funktioniert nur auf einem Server.",
-      ephemeral: true
-    });
-  }
-
-  if (!(await hasModeratorRole(interaction))) {
-    return interaction.reply({
-      content: "Du benötigst die AVENIX Moderationsrolle.",
-      ephemeral: true
-    });
-  }
-
-  const guild = interaction.guild;
-
-  const userId = interaction.options
-    .getString("user_id", true)
-    .trim();
-
-  const reason = interaction.options.getString("grund") ||
-    "Kein Grund angegeben";
-
-  if (!/^\d{17,20}$/.test(userId)) {
-    return interaction.reply({
-      content: "Bitte gib eine gültige Discord-Benutzer-ID ein.",
-      ephemeral: true
-    });
-  }
-
-  try {
-    const botMember = await guild.members.fetchMe();
-
-    if (!botMember.permissions.has(PermissionFlagsBits.BanMembers)) {
-      return interaction.reply({
-        content: "Der Bot benötigt die Berechtigung Mitglieder bannen.",
-        ephemeral: true
-      });
-    }
-
-    const ban = await guild.bans.fetch(userId).catch(() => null);
-
-    if (!ban) {
-      return interaction.reply({
-        content: "Dieser Benutzer ist nicht auf dem Server gebannt.",
-        ephemeral: true
-      });
-    }
-
-    await guild.members.unban(
-      userId,
-      `Von ${interaction.user.tag} entbannt: ${reason.slice(0, 400)}`
-    );
-
-    await sendModLog(guild, {
-      title: "✅ BENUTZER ENTBANNT",
-      moderator: interaction.user,
-      target: `${ban.user.tag} (${userId})`,
-      reason,
-      color: 0x2ecc71
-    });
-
-    return interaction.reply({
-      content:
-        `✅ **${ban.user.tag}** wurde erfolgreich entbannt.\n` +
-        `**Grund:** ${reason}`,
-      ephemeral: true
-    });
-
-  } catch (error) {
-    console.error("UNBAN FEHLER:", error);
-
-    return interaction.reply({
-      content: `Das Entbannen ist fehlgeschlagen. Fehler: ${error.message}`,
-      ephemeral: true
-    }).catch(() => {});
-  }
-}
-
-// ==========================================
-// MODERATION: KICK
-// ==========================================
-
-async function handleKickCommand(interaction) {
-  if (!interaction.guild) {
-    return interaction.reply({
-      content: "Dieser Befehl funktioniert nur auf einem Server.",
-      ephemeral: true
-    });
-  }
-
-  if (!(await hasModeratorRole(interaction))) {
-    return interaction.reply({
-      content: "Du benötigst die AVENIX Moderationsrolle.",
-      ephemeral: true
-    });
-  }
-
-  const guild = interaction.guild;
-  const targetUser = interaction.options.getUser("user", true);
-  const reason = interaction.options.getString("grund") ||
-    "Kein Grund angegeben";
-
-  if (
-    targetUser.id === interaction.user.id ||
-    targetUser.id === client.user.id ||
-    targetUser.id === guild.ownerId
-  ) {
-    return interaction.reply({
-      content: "Dieser Benutzer kann nicht gekickt werden.",
-      ephemeral: true
-    });
-  }
-
-  try {
-    const botMember = await guild.members.fetchMe();
-    const moderator = await guild.members.fetch(interaction.user.id);
-    const targetMember = await guild.members.fetch(targetUser.id);
-
-    if (!botMember.permissions.has(PermissionFlagsBits.KickMembers)) {
-      return interaction.reply({
-        content: "Der Bot benötigt die Berechtigung Mitglieder kicken.",
-        ephemeral: true
-      });
-    }
-
-    if (
-      moderator.id !== guild.ownerId &&
-      moderator.roles.highest.comparePositionTo(targetMember.roles.highest) <= 0
-    ) {
-      return interaction.reply({
-        content: "Deine höchste Rolle muss über der Rolle des Zielmitglieds stehen.",
-        ephemeral: true
-      });
-    }
-
-    if (
-      botMember.roles.highest.comparePositionTo(targetMember.roles.highest) <= 0
-    ) {
-      return interaction.reply({
-        content: "Die Bot-Rolle steht nicht hoch genug, um diesen Benutzer zu kicken.",
-        ephemeral: true
-      });
-    }
-
-    await targetMember.kick(
-      `Von ${interaction.user.tag} gekickt: ${reason.slice(0, 400)}`
-    );
-
-    await sendModLog(guild, {
-      title: "👢 BENUTZER GEKICKT",
-      moderator: interaction.user,
-      target: `${targetUser.tag} (${targetUser.id})`,
-      reason,
-      color: 0xe67e22
-    });
-
-    return interaction.reply({
-      content: `👢 **${targetUser.tag}** wurde gekickt.\n**Grund:** ${reason}`,
-      ephemeral: true
-    });
-
-  } catch (error) {
-    console.error("KICK FEHLER:", error);
-
-    return interaction.reply({
-      content: `Der Kick ist fehlgeschlagen. Fehler: ${error.message}`,
-      ephemeral: true
-    }).catch(() => {});
-  }
-}
-
-// ==========================================
-// MODERATION: TIMEOUT
-// ==========================================
-
-async function handleTimeoutCommand(interaction) {
-  if (!interaction.guild) {
-    return interaction.reply({
-      content: "Dieser Befehl funktioniert nur auf einem Server.",
-      ephemeral: true
-    });
-  }
-
-  if (!(await hasModeratorRole(interaction))) {
-    return interaction.reply({
-      content: "Du benötigst die AVENIX Moderationsrolle.",
-      ephemeral: true
-    });
-  }
-
-  const guild = interaction.guild;
-  const targetUser = interaction.options.getUser("user", true);
-  const duration = interaction.options.getInteger("minuten", true);
-  const reason = interaction.options.getString("grund") ||
-    "Kein Grund angegeben";
-
-  if (
-    targetUser.id === interaction.user.id ||
-    targetUser.id === client.user.id ||
-    targetUser.id === guild.ownerId
-  ) {
-    return interaction.reply({
-      content: "Dieser Benutzer kann keinen Timeout erhalten.",
-      ephemeral: true
-    });
-  }
-
-  try {
-    const botMember = await guild.members.fetchMe();
-    const moderator = await guild.members.fetch(interaction.user.id);
-    const targetMember = await guild.members.fetch(targetUser.id);
-
-    if (!botMember.permissions.has(PermissionFlagsBits.ModerateMembers)) {
-      return interaction.reply({
-        content: "Der Bot benötigt die Berechtigung Mitglieder moderieren.",
-        ephemeral: true
-      });
-    }
-
-    if (
-      moderator.id !== guild.ownerId &&
-      moderator.roles.highest.comparePositionTo(targetMember.roles.highest) <= 0
-    ) {
-      return interaction.reply({
-        content: "Deine höchste Rolle muss über der Rolle des Zielmitglieds stehen.",
-        ephemeral: true
-      });
-    }
-
-    if (
-      botMember.roles.highest.comparePositionTo(targetMember.roles.highest) <= 0
-    ) {
-      return interaction.reply({
-        content: "Die Bot-Rolle steht nicht hoch genug, um diesen Benutzer zu timeouten.",
-        ephemeral: true
-      });
-    }
-
-    await targetMember.timeout(
-      duration * 60 * 1000,
-      `Von ${interaction.user.tag} timeoutet: ${reason.slice(0, 400)}`
-    );
-
-    await sendModLog(guild, {
-      title: "⏳ TIMEOUT VERGEBEN",
-      moderator: interaction.user,
-      target: `${targetUser.tag} (${targetUser.id})`,
-      reason: `${reason}\nDauer: ${duration} Minute(n)`,
-      color: 0xf1c40f
-    });
-
-    return interaction.reply({
-      content:
-        `⏳ **${targetUser.tag}** hat einen Timeout erhalten.\n` +
-        `**Dauer:** ${duration} Minute(n)\n` +
-        `**Grund:** ${reason}`,
-      ephemeral: true
-    });
-
-  } catch (error) {
-    console.error("TIMEOUT FEHLER:", error);
-
-    return interaction.reply({
-      content: `Der Timeout ist fehlgeschlagen. Fehler: ${error.message}`,
-      ephemeral: true
-    }).catch(() => {});
-  }
-}
-
-// ==========================================
-// MANUELLE MODERATION IM AUDIT-LOG ERFASSEN
-// ==========================================
-
-client.on(Events.GuildAuditLogEntryCreate, async (entry, guild) => {
-  try {
-    // Aktionen des Bots werden bereits durch die Befehle geloggt.
-    if (entry.executorId === client.user.id) return;
-
-    const executor = entry.executor
-      ? `${entry.executor.tag || entry.executor.username} (${entry.executorId})`
-      : `Unbekannt (${entry.executorId || "keine ID"})`;
-
-    const target = entry.target
-      ? `${entry.target.tag || entry.target.username || entry.target.id}`
-      : `Unbekannt (${entry.targetId || "keine ID"})`;
-
-    const reason = entry.reason || "Kein Grund angegeben";
-
-    if (entry.action === AuditLogEvent.MemberBanAdd) {
-      await sendModLog(guild, {
-        title: "🔨 MANUELLER BANN",
-        moderator: executor,
-        target,
-        reason,
-        color: 0xe74c3c
-      });
-    }
-
-    if (entry.action === AuditLogEvent.MemberBanRemove) {
-      await sendModLog(guild, {
-        title: "✅ MANUELLER UNBANN",
-        moderator: executor,
-        target,
-        reason,
-        color: 0x2ecc71
-      });
-    }
-
-    if (entry.action === AuditLogEvent.MemberKick) {
-      await sendModLog(guild, {
-        title: "👢 MANUELLER KICK",
-        moderator: executor,
-        target,
-        reason,
-        color: 0xe67e22
-      });
-    }
-
-    if (entry.action === AuditLogEvent.MemberUpdate) {
-      const timeoutChange = entry.changes?.find(change =>
-        change.key === "communication_disabled_until"
-      );
-
-      if (timeoutChange) {
-        const timeoutActive = Boolean(timeoutChange.new);
-
-        await sendModLog(guild, {
-          title: timeoutActive
-            ? "⏳ TIMEOUT GESETZT"
-            : "✅ TIMEOUT ENTFERNT",
-          moderator: executor,
-          target,
-          reason,
-          description: timeoutActive
-            ? `Timeout bis: ${new Date(timeoutChange.new).toLocaleString("de-DE")}`
-            : "Der Timeout wurde entfernt.",
-          color: timeoutActive ? 0xf1c40f : 0x2ecc71
-        });
-      }
-    }
-
-  } catch (error) {
-    console.error("Audit-Log-Fehler:", error);
-  }
-});
-
-// ==========================================
-// TICKET ERSTELLEN
-// ==========================================
-
-async function createTicket(interaction, categoryKey) {
-  await interaction.deferReply({ ephemeral: true });
-
-  try {
-    const guild = interaction.guild;
-    const user = interaction.user;
-    const category = TICKET_CATEGORIES[categoryKey];
-
-    if (!category) {
-      return interaction.editReply(
-        "Diese Ticket-Kategorie existiert nicht."
-      );
-    }
-
-    const channels = await guild.channels.fetch();
-
-    const existing = channels.find(channel =>
-      channel &&
-      channel.type === ChannelType.GuildText &&
-      channel.topic?.includes(`owner:${user.id}`)
-    );
-
-    if (existing) {
-      return interaction.editReply(
-        `Du hast bereits ein offenes Ticket: ${existing}`
-      );
-    }
-
-    const parent = await guild.channels.fetch(
-      category.categoryId
-    );
-
-    if (!parent || parent.type !== ChannelType.GuildCategory) {
-      return interaction.editReply(
-        "Die Ticket-Kategorie wurde nicht gefunden."
-      );
-    }
-
-    const teamRole = await guild.roles.fetch(
-      CONFIG.teamRole
-    );
-
-    if (!teamRole) {
-      return interaction.editReply(
-        "Die Team-Rolle wurde nicht gefunden."
-      );
-    }
-
-    const safeName = user.username
-      .toLowerCase()
-      .replace(/[^a-z0-9-]/g, "-")
-      .replace(/-+/g, "-")
-      .slice(0, 35) || "user";
-
-    const channel = await guild.channels.create({
-      name: `ticket-${safeName}`,
-      type: ChannelType.GuildText,
-      parent: category.categoryId,
-      topic: `AVENIX_TICKET owner:${user.id} type:${categoryKey}`,
-
-      permissionOverwrites: [
-        {
-          id: guild.roles.everyone.id,
-          deny: [PermissionFlagsBits.ViewChannel]
-        },
-        {
-          id: user.id,
-          allow: [
-            PermissionFlagsBits.ViewChannel,
-            PermissionFlagsBits.SendMessages,
-            PermissionFlagsBits.ReadMessageHistory,
-            PermissionFlagsBits.AttachFiles,
-            PermissionFlagsBits.EmbedLinks
-          ]
-        },
-        {
-          id: teamRole.id,
-          allow: [
-            PermissionFlagsBits.ViewChannel,
-            PermissionFlagsBits.SendMessages,
-            PermissionFlagsBits.ReadMessageHistory,
-            PermissionFlagsBits.ManageMessages
-          ]
-        },
-        {
-          id: client.user.id,
-          allow: [
-            PermissionFlagsBits.ViewChannel,
-            PermissionFlagsBits.SendMessages,
-            PermissionFlagsBits.ReadMessageHistory,
-            PermissionFlagsBits.ManageChannels
-          ]
-        }
-      ]
-    });
-
-    const embed = new EmbedBuilder()
-      .setColor(CONFIG.color)
-      .setTitle(`AVENIX | ${category.label}`)
-      .setDescription(
-        `Hallo ${user}!\n\n` +
-        `${category.message}\n\n` +
-        "Unser Team wird sich schnellstmöglich bei dir melden."
-      )
-      .addFields({
-        name: "Ticket-Ersteller",
-        value: `${user}`,
-        inline: true
-      })
-      .setFooter({
-        text: "AVENIX Service • Support"
-      })
-      .setTimestamp();
-
-    const closeButton = new ButtonBuilder()
-      .setCustomId("avenix_ticket_close")
-      .setLabel("Ticket schließen")
-      .setEmoji("🔒")
-      .setStyle(ButtonStyle.Danger);
-
-    await channel.send({
-      content: `<@&${CONFIG.teamRole}>`,
-      embeds: [embed],
-      components: [
-        new ActionRowBuilder().addComponents(closeButton)
-      ],
-      allowedMentions: {
-        roles: [CONFIG.teamRole]
-      }
-    });
-
-    await interaction.editReply({
-      content: `Dein Ticket wurde erfolgreich erstellt: ${channel}`
-    });
-
-  } catch (error) {
-    console.error("Ticket-Erstellungsfehler:", error);
-
-    await interaction.editReply({
-      content: "Beim Erstellen deines Tickets ist ein Fehler aufgetreten."
-    }).catch(() => {});
-  }
-}
-
-// ==========================================
-// VERIFY AUSFÜHREN
-// ==========================================
-
-async function verifyMember(interaction) {
-  await interaction.deferReply({ ephemeral: true });
-
-  try {
-    const guild = interaction.guild;
-
-    const role = await guild.roles.fetch(
-      CONFIG.verifyRole
-    );
-
-    if (!role) {
-      return interaction.editReply(
-        "Verified-Rolle nicht gefunden."
-      );
-    }
-
-    const member = await guild.members.fetch(
-      interaction.user.id
-    );
-
-    if (member.roles.cache.has(role.id)) {
-      return interaction.editReply(
-        "Du bist bereits verifiziert! 💜"
-      );
-    }
-
-    const botMember = await guild.members.fetchMe();
-
-    if (!botMember.permissions.has(
-      PermissionFlagsBits.ManageRoles
-    )) {
-      return interaction.editReply(
-        "Der Bot benötigt die Berechtigung Rollen verwalten."
-      );
-    }
-
-    if (role.position >= botMember.roles.highest.position) {
-      return interaction.editReply(
-        "Die Verified-Rolle muss unter der höchsten Bot-Rolle stehen."
-      );
-    }
-
-    await member.roles.add(role, "AVENIX Verification");
-
-    const description =
-      interaction.message.embeds[0]?.description || "";
-
-    const isEnglish = description.includes(
-      "Welcome to **AVENIX Service**"
-    );
-
-    return interaction.editReply(
-      isEnglish
-        ? "You have successfully verified! Welcome to AVENIX. 💜"
-        : "Du hast dich erfolgreich verifiziert! Willkommen bei AVENIX. 💜"
-    );
-
-  } catch (error) {
-    console.error("Verify-Fehler:", error);
-
-    return interaction.editReply(
-      "Die Verifizierung ist fehlgeschlagen."
-    ).catch(() => {});
-  }
-}
-
-// ==========================================
-// TICKET SCHLIESSEN
-// ==========================================
-
-async function closeTicket(interaction) {
-  const channel = interaction.channel;
-
-  if (
-    !channel ||
-    !channel.topic?.startsWith("AVENIX_TICKET")
-  ) {
-    return interaction.reply({
-      content: "Das ist kein gültiges AVENIX Ticket.",
-      ephemeral: true
-    });
-  }
-
-  const member = await interaction.guild.members.fetch(
-    interaction.user.id
-  );
-
-  const ownerId = channel.topic.match(/owner:(\d+)/)?.[1];
-
-  const isOwner = interaction.user.id === ownerId;
-  const isTeam = member.roles.cache.has(CONFIG.teamRole);
-  const isAdmin = member.permissions.has(
-    PermissionFlagsBits.Administrator
-  );
-
-  if (!isOwner && !isTeam && !isAdmin) {
-    return interaction.reply({
-      content: "Du darfst dieses Ticket nicht schließen.",
-      ephemeral: true
-    });
-  }
-
-  await interaction.reply({
-    content: "🔒 Dieses Ticket wird in 5 Sekunden geschlossen.",
-    ephemeral: true
-  });
-
-  try {
-    const logChannel = await client.channels.fetch(
-      CONFIG.ticketLogChannel
-    );
-
-    if (logChannel && logChannel.isTextBased()) {
-      const logEmbed = new EmbedBuilder()
-        .setColor(CONFIG.color)
-        .setTitle("AVENIX | TICKET GESCHLOSSEN")
-        .addFields(
-          {
-            name: "Ticket",
-            value: channel.name,
-            inline: true
-          },
-          {
-            name: "Ersteller",
-            value: ownerId ? `<@${ownerId}>` : "Unbekannt",
-            inline: true
-          },
-          {
-            name: "Geschlossen von",
-            value: `${interaction.user}`,
-            inline: true
-          }
-        )
-        .setTimestamp();
-
-      await logChannel.send({
-        embeds: [logEmbed]
-      });
-    }
-
-  } catch (error) {
-    console.error("Ticket-Log-Fehler:", error);
-  }
-
-  setTimeout(async () => {
-    try {
-      await channel.delete("AVENIX Ticket geschlossen");
-    } catch (error) {
-      console.error("Ticket-Löschfehler:", error);
-    }
-  }, 5000);
-}
-
-// ==========================================
-// AVENIX STATS SYSTEM
-// ==========================================
-
-const STATS_CATEGORY_NAME = "📊 AVENIX STATS";
-
-const STATS_CHANNELS = [
-  {
-    key: "members",
-    prefix: "👥・Mitglieder:"
-  },
-  {
-    key: "online",
-    prefix: "🟢・Online:"
-  },
-  {
-    key: "bots",
-    prefix: "🤖・Bots:"
-  },
-  {
-    key: "boosts",
-    prefix: "🚀・Boosts:"
-  },
-  {
-    key: "tickets",
-    prefix: "🎫・Tickets:"
-  }
-];
-
-async function updateAvenixStats(guild) {
-  try {
-    if (!guild) return;
-
-    // Kategorie suchen
-    let category = guild.channels.cache.find(channel =>
-      channel.type === ChannelType.GuildCategory &&
-      channel.name === STATS_CATEGORY_NAME
-    );
-
-    // Kategorie erstellen, falls sie nicht existiert
-    if (!category) {
-      category = await guild.channels.create({
-        name: STATS_CATEGORY_NAME,
-        type: ChannelType.GuildCategory,
-        permissionOverwrites: [
-          {
-            id: guild.roles.everyone.id,
-            allow: [
-              PermissionFlagsBits.ViewChannel
-            ],
-            deny: [
-              PermissionFlagsBits.Connect
-            ]
-          },
-          {
-            id: client.user.id,
-            allow: [
-              PermissionFlagsBits.ViewChannel,
-              PermissionFlagsBits.ManageChannels,
-              PermissionFlagsBits.Connect
-            ]
-          }
-        ]
-      });
-
-      console.log("AVENIX Stats-Kategorie erstellt.");
-    }
-
-    // Mitgliederzahl
-    const members = guild.memberCount;
-
-    // Online-Mitglieder
-    const online = guild.presences.cache.filter(presence => {
-      const member = guild.members.cache.get(presence.userId);
-
-      return (
-        presence.status !== "offline" &&
-        (!member || !member.user.bot)
-      );
-    }).size;
-
-    // Bots
-    const bots = guild.members.cache.filter(
-      member => member.user.bot
-    ).size;
-
-    // Boosts
-    const boosts = guild.premiumSubscriptionCount || 0;
-
-    // Offene Tickets
-    const tickets = guild.channels.cache.filter(channel =>
-      channel.type === ChannelType.GuildText &&
-      channel.topic?.startsWith("AVENIX_TICKET")
-    ).size;
-
-    const values = {
-      members,
-      online,
-      bots,
-      boosts,
-      tickets
-    };
-
-    // Stats-Kanäle erstellen und aktualisieren
-    for (const stat of STATS_CHANNELS) {
-      const channelName = `${stat.prefix} ${values[stat.key]}`;
-
-      let statChannel = guild.channels.cache.find(channel =>
-        channel.parentId === category.id &&
-        channel.type === ChannelType.GuildVoice &&
-        channel.name.startsWith(stat.prefix)
-      );
-
-      if (!statChannel) {
-        await guild.channels.create({
-          name: channelName,
-          type: ChannelType.GuildVoice,
-          parent: category.id,
-          permissionOverwrites: [
-            {
-              id: guild.roles.everyone.id,
-              allow: [
-                PermissionFlagsBits.ViewChannel
-              ],
-              deny: [
-                PermissionFlagsBits.Connect
-              ]
-            },
-            {
-              id: client.user.id,
-              allow: [
-                PermissionFlagsBits.ViewChannel,
-                PermissionFlagsBits.ManageChannels,
-                PermissionFlagsBits.Connect
-              ]
-            }
-          ]
-        });
-
-        console.log("Stats-Kanal erstellt:", channelName);
-
-      } else if (statChannel.name !== channelName) {
-        await statChannel.setName(channelName);
-      }
-    }
-
-    console.log("AVENIX Stats aktualisiert:", values);
-
-  } catch (error) {
-    console.error("AVENIX Stats Fehler:", error);
-  }
-}
-
-// ==========================================
-// SLASH COMMANDS REGISTRIEREN
-// ==========================================
-
-async function registerCommands() {
-  const commands = [
-    new SlashCommandBuilder()
-      .setName("vorschlag-panel")
-      .setDescription("Erstellt oder aktualisiert das AVENIX Vorschlags-Panel.")
-      .setDefaultMemberPermissions(
-        PermissionFlagsBits.ManageGuild
-      ),
-
-    new SlashCommandBuilder()
-      .setName("ban")
-      .setDescription("Bannt einen Benutzer vom Server.")
-      .addUserOption(option =>
-        option
-          .setName("user")
-          .setDescription("Benutzer, der gebannt werden soll")
-          .setRequired(true)
-      )
-      .addStringOption(option =>
-        option
-          .setName("grund")
-          .setDescription("Grund für den Bann")
-          .setMaxLength(400)
-          .setRequired(false)
-      ),
-
-    new SlashCommandBuilder()
-      .setName("unban")
-      .setDescription("Entbannt einen Benutzer.")
-      .addStringOption(option =>
-        option
-          .setName("user_id")
-          .setDescription("Discord-ID des Benutzers")
-          .setRequired(true)
-      )
-      .addStringOption(option =>
-        option
-          .setName("grund")
-          .setDescription("Grund für den Unban")
-          .setMaxLength(400)
-          .setRequired(false)
-      ),
-
-    new SlashCommandBuilder()
-      .setName("kick")
-      .setDescription("Kickt einen Benutzer vom Server.")
-      .addUserOption(option =>
-        option
-          .setName("user")
-          .setDescription("Benutzer, der gekickt werden soll")
-          .setRequired(true)
-      )
-      .addStringOption(option =>
-        option
-          .setName("grund")
-          .setDescription("Grund für den Kick")
-          .setMaxLength(400)
-          .setRequired(false)
-      ),
-
-    new SlashCommandBuilder()
-      .setName("timeout")
-      .setDescription("Gibt einem Benutzer einen Timeout.")
-      .addUserOption(option =>
-        option
-          .setName("user")
-          .setDescription("Benutzer für den Timeout")
-          .setRequired(true)
-      )
-      .addIntegerOption(option =>
-        option
-          .setName("minuten")
-          .setDescription("Dauer in Minuten (1 bis 40320)")
-          .setMinValue(1)
-          .setMaxValue(40320)
-          .setRequired(true)
-      )
-      .addStringOption(option =>
-        option
-          .setName("grund")
-          .setDescription("Grund für den Timeout")
-          .setMaxLength(400)
-          .setRequired(false)
-      )
-  ];
-
-  const rest = new REST({ version: "10" })
-    .setToken(process.env.DISCORD_TOKEN);
-
-  try {
-    if (!client.application) {
-      throw new Error("Discord Application wurde nicht geladen.");
-    }
-
-    await rest.put(
-      Routes.applicationGuildCommands(
-        client.application.id,
-        CONFIG.guildId
-      ),
-      {
-        body: commands.map(command => command.toJSON())
-      }
-    );
-
-    console.log("--------------------------------");
-    console.log("AVENIX SLASH COMMANDS REGISTRIERT");
-    console.log("/ban");
-    console.log("/unban");
-    console.log("/kick");
-    console.log("/timeout");
-    console.log("/vorschlag-panel");
-    console.log("Server:", CONFIG.guildId);
-    console.log("--------------------------------");
-
-  } catch (error) {
-    console.error("Slash-Command-Registrierung fehlgeschlagen:", error);
-  }
-}
-
-// ==========================================
-// INTERACTION SYSTEM
-// ==========================================
-
-client.on(Events.InteractionCreate, async interaction => {
-  try {
-
-    // SLASH COMMANDS
-    if (interaction.isChatInputCommand()) {
-
-      if (interaction.commandName === "vorschlag-panel") {
-        const success = await createSuggestionPanel();
-
-        return interaction.reply({
-          content: success
-            ? "Das AVENIX Vorschlags-Panel wurde erstellt bzw. aktualisiert! 💜"
-            : "Das Panel konnte nicht erstellt werden.",
-          ephemeral: true
-        });
-      }
-
-      if (interaction.commandName === "ban") {
-        return handleBanCommand(interaction);
-      }
-
-      if (interaction.commandName === "unban") {
-        return handleUnbanCommand(interaction);
-      }
-
-      if (interaction.commandName === "kick") {
-        return handleKickCommand(interaction);
-      }
-
-      if (interaction.commandName === "timeout") {
-        return handleTimeoutCommand(interaction);
-      }
-    }
-
-    // VORSCHLAG ERSTELLEN
-    if (
-      interaction.isButton() &&
-      interaction.customId === "avenix_suggestion_create"
-    ) {
-      return openSuggestionModal(interaction);
-    }
-
-    // VORSCHLAG SPRACHE
-    if (
-      interaction.isButton() &&
-      (
-        interaction.customId === "avenix_suggestion_language_en" ||
-        interaction.customId === "avenix_suggestion_language_de"
-      )
-    ) {
-      suggestionLanguage =
-        interaction.customId === "avenix_suggestion_language_en"
-          ? "en"
-          : "de";
-
-      const panel = buildSuggestionPanel(suggestionLanguage);
-
-      await interaction.update({
-        embeds: [panel.embed],
-        components: panel.components
-      });
-
-      return;
-    }
-
-    // VORSCHLAG FORMULAR
-    if (
-      interaction.isModalSubmit() &&
-      interaction.customId === "avenix_suggestion_modal"
-    ) {
-      return submitSuggestion(interaction);
-    }
-
-    // DAFÜR
-    if (
-      interaction.isButton() &&
-      interaction.customId === "avenix_suggestion_up"
-    ) {
-      return voteSuggestion(interaction, "up");
-    }
-
-    // DAGEGEN
-    if (
-      interaction.isButton() &&
-      interaction.customId === "avenix_suggestion_down"
-    ) {
-      return voteSuggestion(interaction, "down");
-    }
-
-    // VERIFY SPRACHE
-    if (
-      interaction.isButton() &&
-      (
-        interaction.customId === "avenix_language_en" ||
-        interaction.customId === "avenix_language_de"
-      )
-    ) {
-      const language =
-        interaction.customId === "avenix_language_en"
-          ? "en"
-          : "de";
-
-      const panel = buildVerifyPanel(language);
-
-      await interaction.update({
-        embeds: [panel.embed],
-        components: panel.components
-      });
-
-      return;
-    }
-
-    // VERIFY
-    if (
-      interaction.isButton() &&
-      interaction.customId === "avenix_verify"
-    ) {
-      return verifyMember(interaction);
-    }
-
-    // TICKET AUSWAHL
-    if (
-      interaction.isStringSelectMenu() &&
-      interaction.customId === "avenix_ticket_select"
-    ) {
-      return createTicket(
-        interaction,
-        interaction.values[0]
-      );
-    }
-
-    // TICKET SCHLIESSEN
-    if (
-      interaction.isButton() &&
-      interaction.customId === "avenix_ticket_close"
-    ) {
-      return closeTicket(interaction);
-    }
-
-  } catch (error) {
-    console.error("Interaction-Fehler:", error);
-
-    if (interaction.deferred || interaction.replied) {
-      await interaction.editReply({
-        content: "Es ist ein Fehler aufgetreten. Bitte versuche es erneut."
-      }).catch(() => {});
-    } else if (interaction.isRepliable()) {
-      await interaction.reply({
-        content: "Es ist ein Fehler aufgetreten.",
-        ephemeral: true
-      }).catch(() => {});
-    }
-  }
-});
-
-// ==========================================
-// BOT READY
-// ==========================================
-
-client.once(Events.ClientReady, async () => {
-  console.log("--------------------------------");
-  console.log(`AVENIX BOT ONLINE: ${client.user.tag}`);
-  console.log("--------------------------------");
-
-  console.log("Verbunden mit Servern:");
-
-  client.guilds.cache.forEach(guild => {
-    console.log(`${guild.name} | ${guild.id}`);
-  });
-
-  await registerCommands();
-
-  await createTicketPanel();
-  await createVerifyPanel();
-  await createSuggestionPanel();
-
-  // ========================================
-  // AVENIX STATS STARTEN
-  // ========================================
-
-  const statsGuild = client.guilds.cache.get(CONFIG.guildId);
-
-  if (statsGuild) {
-    try {
-      await statsGuild.members.fetch();
-    } catch (error) {
-      console.error("Mitglieder konnten nicht geladen werden:", error);
-    }
-
-    await updateAvenixStats(statsGuild);
-
-    // Alle 5 Minuten aktualisieren
-    setInterval(() => {
-      updateAvenixStats(statsGuild);
-    }, 5 * 60 * 1000);
-
-    console.log("AVENIX Stats-System gestartet.");
-  } else {
-    console.error("AVENIX Stats: Server wurde nicht gefunden.");
-  }
-});
-
-// ==========================================
-// STATS BEI ONLINE-STATUS ÄNDERUNG
-// ==========================================
-
-client.on(Events.PresenceUpdate, async () => {
-  const statsGuild = client.guilds.cache.get(CONFIG.guildId);
-
-  if (statsGuild) {
-    await updateAvenixStats(statsGuild);
-  }
-});
-
-// ==========================================
-// STATS BEI NEUEN MITGLIEDERN
-// ==========================================
-
-client.on(Events.GuildMemberAdd, async member => {
-  if (member.guild.id === CONFIG.guildId) {
-    await updateAvenixStats(member.guild);
-  }
-});
-
-// ==========================================
-// STATS BEI VERLASSENEN MITGLIEDERN
-// ==========================================
-
-client.on(Events.GuildMemberRemove, async member => {
-  if (member.guild.id === CONFIG.guildId) {
-    await updateAvenixStats(member.guild);
-  }
-});
-
-// ==========================================
-// LOGIN
-// ==========================================
-
-if (!process.env.DISCORD_TOKEN) {
-  throw new Error(
-    "DISCORD_TOKEN fehlt! Bitte bei Railway unter Variables eintragen."
-  );
-}
-
-client.login(process.env.DISCORD_TOKEN).catch(error => {
-  console.error("AVENIX Login-Fehler:", error);
-});
