@@ -1,3 +1,4 @@
+
 const {
   Client,
   GatewayIntentBits,
@@ -1188,47 +1189,78 @@ async function closeTicket(interaction) {
 // AVENIX STATS SYSTEM
 // ==========================================
 
-const STATS_CATEGORY_NAME = "📊 AVENIX STATS";
+const STATS_CATEGORY_NAME = "📌 AVENIX STATS";
 
 const STATS_CHANNELS = [
   { key: "members", prefix: "👥・Mitglieder:" },
   { key: "online", prefix: "🟢・Online:" },
-  { key: "bots", prefix: "🤖・Bots:" },
-  { key: "boosts", prefix: "🚀・Boosts:" },
-  { key: "tickets", prefix: "🎫・Tickets:" }
+  { key: "boosts", prefix: "🚀・Boosts:" }
 ];
 
-async function updateAvenixStats(guild) {
+let statsUpdating = false;
+let statsUpdatePending = false;
+let statsUpdateTimer = null;
+
+async function updateAvenixStats(guild, refreshMembers = false) {
+  if (!guild || guild.id !== CONFIG.guildId) return;
+
+  if (statsUpdating) {
+    statsUpdatePending = true;
+    return;
+  }
+
+  statsUpdating = true;
+
   try {
-    if (!guild) return;
+    await guild.channels.fetch();
+
+    if (refreshMembers) {
+      await guild.members.fetch({ withPresences: true });
+    }
 
     let category = guild.channels.cache.find(channel =>
       channel.type === ChannelType.GuildCategory &&
       channel.name === STATS_CATEGORY_NAME
     );
 
+    const permissionOverwrites = [
+      {
+        id: guild.roles.everyone.id,
+        allow: [PermissionFlagsBits.ViewChannel],
+        deny: [PermissionFlagsBits.Connect]
+      },
+      {
+        id: client.user.id,
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.ManageChannels,
+          PermissionFlagsBits.Connect
+        ]
+      }
+    ];
+
     if (!category) {
       category = await guild.channels.create({
         name: STATS_CATEGORY_NAME,
         type: ChannelType.GuildCategory,
-        permissionOverwrites: [
-          {
-            id: guild.roles.everyone.id,
-            allow: [PermissionFlagsBits.ViewChannel],
-            deny: [PermissionFlagsBits.Connect]
-          },
-          {
-            id: client.user.id,
-            allow: [
-              PermissionFlagsBits.ViewChannel,
-              PermissionFlagsBits.ManageChannels,
-              PermissionFlagsBits.Connect
-            ]
-          }
-        ]
+        permissionOverwrites
       });
 
       console.log("AVENIX Stats-Kategorie erstellt.");
+    }
+
+    // Alte Bots- und Ticket-Stats-Kanäle entfernen
+    const oldPrefixes = ["🤖・Bots:", "🎫・Tickets:"];
+
+    for (const channel of [...guild.channels.cache.values()]) {
+      if (
+        channel.parentId === category.id &&
+        channel.type === ChannelType.GuildVoice &&
+        oldPrefixes.some(prefix => channel.name.startsWith(prefix))
+      ) {
+        await channel.delete("AVENIX Stats-System angepasst");
+        console.log("Alter Stats-Kanal entfernt:", channel.name);
+      }
     }
 
     const members = guild.memberCount;
@@ -1236,19 +1268,16 @@ async function updateAvenixStats(guild) {
     const online = guild.presences.cache.filter(presence => {
       const member = guild.members.cache.get(presence.userId);
 
-      return presence.status !== "offline" &&
-        (!member || !member.user.bot);
+      return (
+        member &&
+        !member.user.bot &&
+        ["online", "idle", "dnd"].includes(presence.status)
+      );
     }).size;
 
-    const bots = guild.members.cache.filter(member => member.user.bot).size;
     const boosts = guild.premiumSubscriptionCount || 0;
 
-    const tickets = guild.channels.cache.filter(channel =>
-      channel.type === ChannelType.GuildText &&
-      channel.topic?.startsWith("AVENIX_TICKET")
-    ).size;
-
-    const values = { members, online, bots, boosts, tickets };
+    const values = { members, online, boosts };
 
     for (const stat of STATS_CHANNELS) {
       const channelName = `${stat.prefix} ${values[stat.key]}`;
@@ -1264,21 +1293,7 @@ async function updateAvenixStats(guild) {
           name: channelName,
           type: ChannelType.GuildVoice,
           parent: category.id,
-          permissionOverwrites: [
-            {
-              id: guild.roles.everyone.id,
-              allow: [PermissionFlagsBits.ViewChannel],
-              deny: [PermissionFlagsBits.Connect]
-            },
-            {
-              id: client.user.id,
-              allow: [
-                PermissionFlagsBits.ViewChannel,
-                PermissionFlagsBits.ManageChannels,
-                PermissionFlagsBits.Connect
-              ]
-            }
-          ]
+          permissionOverwrites
         });
 
         console.log("Stats-Kanal erstellt:", channelName);
@@ -1290,7 +1305,27 @@ async function updateAvenixStats(guild) {
     console.log("AVENIX Stats aktualisiert:", values);
   } catch (error) {
     console.error("AVENIX Stats Fehler:", error);
+  } finally {
+    statsUpdating = false;
+
+    if (statsUpdatePending) {
+      statsUpdatePending = false;
+      scheduleAvenixStats(guild);
+    }
   }
+}
+
+function scheduleAvenixStats(guild) {
+  if (!guild || guild.id !== CONFIG.guildId) return;
+
+  if (statsUpdateTimer) {
+    clearTimeout(statsUpdateTimer);
+  }
+
+  statsUpdateTimer = setTimeout(() => {
+    statsUpdateTimer = null;
+    updateAvenixStats(guild);
+  }, 10000);
 }
 
 // ==========================================
@@ -1696,8 +1731,7 @@ function buildPriceListEmbed() {
         name: "📊 7. STATS-SYSTEM",
         value:
           "• Mitglieder- und Online-Anzeige\n" +
-          "• Bot- und Boost-Anzeige\n" +
-          "• Anzeige offener Tickets\n" +
+          "• Boost-Anzeige\n" +
           "• Automatische Aktualisierung"
       },
       {
@@ -2170,16 +2204,10 @@ client.once(Events.ClientReady, async () => {
   const statsGuild = client.guilds.cache.get(CONFIG.guildId);
 
   if (statsGuild) {
-    try {
-      await statsGuild.members.fetch();
-    } catch (error) {
-      console.error("Mitglieder konnten nicht geladen werden:", error);
-    }
-
-    await updateAvenixStats(statsGuild);
+    await updateAvenixStats(statsGuild, true);
 
     setInterval(() => {
-      updateAvenixStats(statsGuild);
+      updateAvenixStats(statsGuild, true);
     }, 5 * 60 * 1000);
 
     console.log("AVENIX Stats-System gestartet.");
@@ -2189,32 +2217,21 @@ client.once(Events.ClientReady, async () => {
 });
 
 // ==========================================
-// STATS BEI ONLINE-STATUS ÄNDERUNG
+// AVENIX STATS EVENTS
 // ==========================================
 
-client.on(Events.PresenceUpdate, async () => {
-  const statsGuild = client.guilds.cache.get(CONFIG.guildId);
-  if (statsGuild) await updateAvenixStats(statsGuild);
-});
-
-// ==========================================
-// STATS BEI NEUEN MITGLIEDERN
-// ==========================================
-
-client.on(Events.GuildMemberAdd, async member => {
-  if (member.guild.id === CONFIG.guildId) {
-    await updateAvenixStats(member.guild);
+client.on(Events.PresenceUpdate, (_, newPresence) => {
+  if (newPresence?.guild) {
+    scheduleAvenixStats(newPresence.guild);
   }
 });
 
-// ==========================================
-// STATS BEI VERLASSENEN MITGLIEDERN
-// ==========================================
+client.on(Events.GuildMemberAdd, member => {
+  scheduleAvenixStats(member.guild);
+});
 
-client.on(Events.GuildMemberRemove, async member => {
-  if (member.guild.id === CONFIG.guildId) {
-    await updateAvenixStats(member.guild);
-  }
+client.on(Events.GuildMemberRemove, member => {
+  scheduleAvenixStats(member.guild);
 });
 
 // ==========================================
