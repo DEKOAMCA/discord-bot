@@ -2,12 +2,15 @@
 {
   "name": "avenix-service-bot",
   "version": "1.0.0",
-  "description": "AVENIX Service Discord Bot",
+  "description": "AVENIX Discord Bot und Dashboard",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "start:dashboard": "node dashboard.js"
   },
   "dependencies": {
-    "discord.js": "^14.19.3"
+    "discord.js": "^14.19.3",
+    "express": "^5.1.0",
+    "express-session": "^1.18.2"
   }
 }
