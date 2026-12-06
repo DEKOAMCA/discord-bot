@@ -30,7 +30,7 @@ const CONFIG = {
   color: 0x9410d1,
   guildId: "1572968882426220576",
   welcomeChannel: "1572968883281993869",
-  welcomeBanner: "https://media.galaxybot.app/server/1572968882426220576/a2c478a5-20ca-4424-9bb1-8b250666a3a4.png",
+  welcomeBanner: "https://cdn.discordapp.com/attachments/1573860865868824647/1577318065358643220/66C198E5-271A-4D22-97A5-DA242EA292BA.png?ex=6b16b6eb&is=6b15656b&hm=",
   ticketPanelChannel: "1572968883793432611",
   ticketBanner: "https://cdn.discordapp.com/attachments/1573860865868824647/1577312074147561594/1CA31AF0-D053-414E-B2A2-52EFA4613597.png?ex=6b1019d7&is=6b0ec857&hm=8a69cc8d0987eb5353a93042fd6fcc5aed32f6ae106ae53526774bdd909ecf25",
   ticketLogChannel: "1573851855979544586",
