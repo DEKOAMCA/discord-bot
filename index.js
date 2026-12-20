@@ -2193,7 +2193,16 @@ client.on(Events.InteractionCreate, async interaction => {
 }
        if (interaction.commandName === "vorschlag-panel") {
         const success = await createSuggestionPanel();
+try {
+  const changelogGuild = client.guilds.cache.get(CONFIG.guildId);
 
+  if (changelogGuild) {
+    await getChangelogChannel(changelogGuild);
+    console.log("AVENIX Changelog-Kanal ist bereit.");
+  }
+} catch (error) {
+  console.error("Changelog-Kanal konnte nicht erstellt werden:", error);
+}
         return interaction.reply({
           content: success
             ? "Das AVENIX Vorschlags-Panel wurde erstellt bzw. aktualisiert! 💜"
