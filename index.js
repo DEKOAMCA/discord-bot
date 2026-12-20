@@ -2188,7 +2188,10 @@ async function registerCommands() {
 client.on(Events.InteractionCreate, async interaction => {
   try {
     if (interaction.isChatInputCommand()) {
-      if (interaction.commandName === "vorschlag-panel") {
+     if (interaction.commandName === "changelog") {
+  return handleChangelogCommand(interaction);
+}
+       if (interaction.commandName === "vorschlag-panel") {
         const success = await createSuggestionPanel();
 
         return interaction.reply({
