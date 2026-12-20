@@ -27,7 +27,6 @@ const path = require("node:path");
 // ==========================================
 
 const CONFIG = {
-  adminRole: "1572968882845646879",
   color: 0x9410d1,
   guildId: "1572968882426220576",
   welcomeChannel: "1572968883281993869",
@@ -1924,141 +1923,13 @@ async function showPriceList(interaction) {
     }).catch(() => {});
   }
 }
-// =====================================
-// AVENIX CHANGELOG SYSTEM
-// =====================================
 
-const CHANGELOG_CHANNEL_NAME = "📋｜changelogs";
-const CHANGELOG_FILE = path.join(__dirname, "avenix-changelogs.json");
-
-function loadChangelogData() {
-  try {
-    const data = JSON.parse(fs.readFileSync(CHANGELOG_FILE, "utf8"));
-
-    return {
-      lastNumber: Number.isInteger(data.lastNumber)
-        ? data.lastNumber
-        : 0
-    };
-  } catch {
-    return { lastNumber: 0 };
-  }
-}
-
-function saveChangelogData(data) {
-  fs.writeFileSync(
-    CHANGELOG_FILE,
-    JSON.stringify(data, null, 2),
-    "utf8"
-  );
-}
-
-async function getChangelogChannel(guild) {
-  const channels = await guild.channels.fetch();
-
-  let channel = channels.find(
-    c =>
-      c.name === CHANGELOG_CHANNEL_NAME &&
-      c.type === ChannelType.GuildText
-  );
-
-  if (!channel) {
-    channel = await guild.channels.create({
-      name: CHANGELOG_CHANNEL_NAME,
-      type: ChannelType.GuildText,
-      topic: "Offizielle AVENIX Service Changelogs"
-    });
-  }
-
-  return channel;
-}
-
-async function handleChangelogCommand(interaction) {
-  if (!interaction.inGuild()) {
-    return interaction.reply({
-      content: "❌ Dieser Befehl funktioniert nur auf dem Server.",
-      ephemeral: true
-    });
-  }
-
-  const member = await interaction.guild.members.fetch(
-    interaction.user.id
-  );
-
-  if (!member.roles.cache.has(CONFIG.adminRole)) {
-    return interaction.reply({
-      content: "❌ Du hast keine Berechtigung für diesen Befehl.",
-      ephemeral: true
-    });
-  }
-
-  const title = interaction.options.getString("titel", true);
-  const description = interaction.options.getString("beschreibung", true);
-
-  await interaction.deferReply({ ephemeral: true });
-
-  try {
-    const channel = await getChangelogChannel(interaction.guild);
-    const data = loadChangelogData();
-    const nextNumber = data.lastNumber + 1;
-    const number = String(nextNumber).padStart(3, "0");
-
-    const embed = new EmbedBuilder()
-      .setColor(0x9410d1)
-      .setTitle(`📋 CHANGELOG #${number}`)
-      .setDescription(`**${title}**\n\n${description}`)
-      .addFields({
-        name: "📦 Update",
-        value: `Version #${number}`
-      })
-      .setFooter({
-        text: "AVENIX Service • Changelog-System"
-      })
-      .setTimestamp();
-
-    const message = await channel.send({
-      embeds: [embed]
-    });
-
-    data.lastNumber = nextNumber;
-    saveChangelogData(data);
-
-    return interaction.editReply(
-      `✅ Changelog #${number} wurde veröffentlicht!\n${message.url}`
-    );
-  } catch (error) {
-    console.error("Changelog-Fehler:", error);
-
-    return interaction.editReply(
-      "❌ Der Changelog konnte nicht veröffentlicht werden. Prüfe die Bot-Berechtigungen."
-    );
-  }
-}
-
-
-o// ==========================================
+// ==========================================
 // SLASH COMMANDS REGISTRIEREN
 // ==========================================
 
 async function registerCommands() {
   const commands = [
-    new SlashCommandBuilder()
-  .setName("changelog")
-  .setDescription("Veröffentlicht einen neuen AVENIX Changelog.")
-  .addStringOption(option =>
-    option
-      .setName("titel")
-      .setDescription("Titel des Updates")
-      .setRequired(true)
-      .setMaxLength(150)
-  )
-  .addStringOption(option =>
-    option
-      .setName("beschreibung")
-      .setDescription("Beschreibung des Updates")
-      .setRequired(true)
-      .setMaxLength(4000)
-  ),
     new SlashCommandBuilder()
       .setName("vorschlag-panel")
       .setDescription("Erstellt oder aktualisiert das AVENIX Vorschlags-Panel.")
@@ -2188,21 +2059,9 @@ async function registerCommands() {
 client.on(Events.InteractionCreate, async interaction => {
   try {
     if (interaction.isChatInputCommand()) {
-     if (interaction.commandName === "changelog") {
-  return handleChangelogCommand(interaction);
-}
-       if (interaction.commandName === "vorschlag-panel") {
+      if (interaction.commandName === "vorschlag-panel") {
         const success = await createSuggestionPanel();
-try {
-  const changelogGuild = client.guilds.cache.get(CONFIG.guildId);
 
-  if (changelogGuild) {
-    await getChangelogChannel(changelogGuild);
-    console.log("AVENIX Changelog-Kanal ist bereit.");
-  }
-} catch (error) {
-  console.error("Changelog-Kanal konnte nicht erstellt werden:", error);
-}
         return interaction.reply({
           content: success
             ? "Das AVENIX Vorschlags-Panel wurde erstellt bzw. aktualisiert! 💜"
