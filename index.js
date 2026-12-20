@@ -27,6 +27,7 @@ const path = require("node:path");
 // ==========================================
 
 const CONFIG = {
+  adminRole: "1572968882845646879",
   color: 0x9410d1,
   guildId: "1572968882426220576",
   welcomeChannel: "1572968883281993869",
