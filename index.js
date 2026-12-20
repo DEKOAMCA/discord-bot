@@ -2043,6 +2043,23 @@ o// ==========================================
 async function registerCommands() {
   const commands = [
     new SlashCommandBuilder()
+  .setName("changelog")
+  .setDescription("Veröffentlicht einen neuen AVENIX Changelog.")
+  .addStringOption(option =>
+    option
+      .setName("titel")
+      .setDescription("Titel des Updates")
+      .setRequired(true)
+      .setMaxLength(150)
+  )
+  .addStringOption(option =>
+    option
+      .setName("beschreibung")
+      .setDescription("Beschreibung des Updates")
+      .setRequired(true)
+      .setMaxLength(4000)
+  ),
+    new SlashCommandBuilder()
       .setName("vorschlag-panel")
       .setDescription("Erstellt oder aktualisiert das AVENIX Vorschlags-Panel.")
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
